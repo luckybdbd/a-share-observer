@@ -88,6 +88,7 @@ export async function live(seed,clock=beijing()){
  }))
  let base=seed.base
  if(seed.day!==day){
+  if(!beijing().active)throw Error('休盘暂停')
   const dates=await sessions()
   base=dates.filter(d=>d<day).at(-1)
   if(!base||dates.filter(d=>d>seed.base&&d<=base).length!==1||base!==seed.day)throw Error('缺少连续交易日，等待补线')

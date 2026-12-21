@@ -28,7 +28,6 @@
 
 main{overflow-anchor:none} #desk .dbar{scroll-margin-top:90px}
 
-body:not(.watching) #desk,body.watching>header,body.watching>footer,body.watching main>:not(#desk){display:none!important}
 body.watching{padding:0!important;background:#f0f3f4}
 .watching main{padding:0!important;margin:0}
 #desk{width:min(97.5%,1800px);max-width:none;padding:0;margin:auto;font-size:13px;line-height:1.4;--top:clamp(250px,35vh,450px);--mid:clamp(130px,19vh,280px);--bot:clamp(140px,19vh,280px)}

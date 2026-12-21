@@ -113,6 +113,7 @@ async function poll(force=false){
   feedMessage='腾讯直连'
   retryAt=0
   present(state,true);menu()
+  store.setItem('latest',JSON.stringify(state))
  }catch(err){
   feedMessage=err.message.includes('未开盘')?'未开盘 · 暂停 30 分钟':'直连未更新 · 使用快照'
   if(err.message.includes('未开盘'))retryAt=Date.now()+1800000
@@ -393,7 +394,17 @@ async function boot(){
   paintClock()
   groups=await fetch('groups.json').then(r=>r.json())
   await download()
-  present(cloud)
+  let saved
+  try{
+   const last=JSON.parse(store.getItem('latest'))
+   if(last && last.day+' '+last.time>cloud.day+' '+cloud.time && last.day<=beijing().day
+      && Object.keys(cloud.bars).every(c=>last.bars[c]?.length>=11)){
+    saved=last
+    if(last.day===cloud.day && cloud.money && (!last.money||last.money.time<cloud.money.time))saved.money=cloud.money
+   }
+  }catch{}
+  if(saved)feedMessage='本机快照'
+  present(saved||cloud);menu()
   if(beijing().active)poll()
  }catch(err){
   console.error(err)
