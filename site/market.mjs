@@ -106,6 +106,43 @@ async function priorTape(symbol,base){
  }
  return tapes.get(key)
 }
+// Parse quote wrappers as data. Never execute provider JavaScript.
+const thsCodes=['1A0001','399001']
+async function thsQuote(path){
+ const res=await fetch('https://d.10jqka.com.cn/v6/'+path+'.js',{cache:'no-store',signal:AbortSignal.timeout(4500)})
+ if(!res.ok)throw Error('同花顺不可用')
+ const raw=await res.text()
+ return JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1))
+}
+export function summarizeTHS(rows,day,time){
+ const stamp=rows[0]?.updateTime
+ if(rows.length!==2||!stamp||!stamp.startsWith(day+' ')||stamp.slice(11,16)!==time)return null
+ let up=0,down=0,total=0,amount=0,net=0
+ const valid=v=>v!==''&&v!=null&&Number.isFinite(+v)&&+v>=0
+ for(const [i,r] of rows.entries()){
+  if(r?.[5]!==thsCodes[i]||r.updateTime!==stamp||![37,38,39,19].every(k=>valid(r[k]))||+r[37]<1000||+r[38]+ +r[39]>+r[37]||!(+r[19]>0))return null
+  total+=+r[37];up+=+r[38];down+=+r[39];amount+=+r[19]
+  // Four pairs of buy and sell amounts, in yuan.
+  const pairs=[223,225,237,259]
+  if(!pairs.every(k=>valid(r[k])&&valid(r[k+1]))||!pairs.some(k=>+r[k]||+r[k+1]))net=NaN
+  for(const k of pairs)net+=r[k]-r[k+1]
+ }
+ return {time,market:[up,down,total],net:Number.isFinite(net)?+(net/1e8).toFixed(2):null,amount:amount/1e8}
+}
+export async function thsBoard(day,time,base){
+ const rows=await Promise.all(thsCodes.map(async c=>(await thsQuote('realhead/hs_'+c+'/last')).items))
+ const result=summarizeTHS(rows,day,time)
+ if(result&&time==='15:00'){
+  try{
+   const amounts=await Promise.all(thsCodes.map(async c=>{
+    const d=await thsQuote('line/hs_'+c+'/00/last')
+    return +d.data.split(';').find(row=>row.startsWith(base.replaceAll('-','')+','))?.split(',')[6]
+   }))
+   if(amounts.every(v=>v>0))result.yesterday=(amounts[0]+amounts[1])/1e8
+  }catch{}
+ }
+ return result
+}
 export async function marketBoard(rows,day,base,time){
  const indices=benchmarks.map(code=>{
   const q=rows[code]
@@ -183,7 +220,8 @@ export async function live(seed,clock=beijing(),settle=false){
  }
  if(closing&&Object.values(rows).some(q=>q[4]===day&&q[5]>='09:30'&&q[5]<'15:00'))throw Error('部分个股尚未收盘')
  if(fresh<codes.length*.95)throw Error('行情覆盖不足，保留上次快照')
- const board=await marketBoard(indexRows,day,base,time)
+ const [board,ths]=await Promise.all([marketBoard(indexRows,day,base,time),thsBoard(day,time,base).catch(()=>null)])
+ if(ths)board.ths=ths
  return {day,time,base,bars,stocks,volumes,board,money:seed.day===day?seed.money:null}
 }
 export function moneyFrame(groups,state){

@@ -1,5 +1,5 @@
-import {beijing,compute,live,moneyFrame} from './market.mjs?v=7'
-import {mainChart,aiChart,pairPlot} from './plots.mjs?v=7'
+import {beijing,compute,live,moneyFrame} from './market.mjs?v=9'
+import {mainChart,aiChart,pairPlot} from './plots.mjs?v=9'
 const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}
@@ -25,6 +25,7 @@ const read=async path=>{
  return res.json()
 }
 const liveTrend={}
+const limits=[5,10,15,20,30]
 let tideLimit=Number(store.getItem('desk-tide-limit'))||10
 let frames={},flows={},times=[],day='',win=15,index=0,timer,request=0,selected='',sound=false,ctx
 const stars=new Set(JSON.parse(store.getItem('desk-stars')||'[]'))
@@ -32,15 +33,15 @@ const alerted=new Map()
 root.className='shell'
 const recorded=new Map(),details=new Map()
 root.innerHTML=`
-<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比和换手取自腾讯。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平家数与主力净流入按新浪有效样本汇总。趋势显示当日多、空转多、多转空、空四阶段。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。异动阈值在时间轴调整。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比和换手取自腾讯。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。大盘净额按这两个行情快照的四档买入额减卖出额合计，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势显示当日多、空转多、多转空、空四阶段。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
-<label>短时退潮阈值 <select id="tideLimit">${[5,10,15,20].map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
+<label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
 <p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组多头占比的等权均值。改善指净转多强度为正。市场广度按有效行情统计。自选和个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
-<label><input id="dfav" type="checkbox"> 只看自选</label><span id="dnote"></span></div>
+<span id="dnote"></span></div>
 <div id="dmain"></div>`
 const select=$('.dbar select'),slider=$('[type=range]')
 function pause(){clearInterval(timer);timer=null;$('#dplay').textContent='播放'}
@@ -206,8 +207,19 @@ function tideTable(rows,focus,minute){
  <td>${metric(v?.delta)}</td>
  <td title="${v?.peak?v.peak.k+' 高点 '+v.peak.value.toFixed(1)+'%':'无可比高点'}">${metric(v?.drop)}</td>
  <td class="${v?.flag?'tideWarn':''}">${r.label}</td><td>${metric(r.fund)}</td><td>${r.sync}</td></tr>`
- }).join('')+'</tbody></table>'+(rows.length?'':'取消「只看自选」后点 ☆ 收藏')+'</div><small>括号较昨收 · '+win+'分及较高点均指扩散率变化（百分点） · '+(minute?'共振按同窗变化':'共振按累计资金与强度')+'</small>'
+ }).join('')+'</tbody></table>'+'</div><small>括号较昨收 · '+win+'分及较高点均指扩散率变化（百分点） · '+(minute?'共振按同窗变化':'共振按累计资金与强度')+'</small>'
 }
+// Undo the non-uniform viewBox stretch for tick labels only.
+const axisObserver=typeof ResizeObserver==='undefined'?null:new ResizeObserver(entries=>{
+ for(const {target:svg,contentRect:{width,height}} of entries){
+  if(!width||!height)continue
+  const sx=svg.viewBox.baseVal.width/width,sy=svg.viewBox.baseVal.height/height
+  for(const label of svg.querySelectorAll('text')){
+   const x=+label.getAttribute('x'),y=+label.getAttribute('y')
+   label.setAttribute('transform','translate('+x+' '+y+') scale('+sx+' '+sy+') translate('+(-x)+' '+(-y)+')')
+  }
+ }
+})
 function draw(refresh=false){
  const t=times[index];if(!t)return
  slider.value=index
@@ -235,7 +247,7 @@ function draw(refresh=false){
  const sync=minute&&flow!=null&&diff!=null?state:fund==null||score==null?'—':!score||!fund?'中性':score>0?(fund>0?'同步增强':'背离'):(fund<0?'同步减弱':'资金回流')
  return {g,series,prev,bullChange,fund,sync,label:tidePoint?.label||'待采集',changeYesterday,tide:tidePoint,pct,n,candidates,score,diff,flow,state,amount:now?.[1]}
  }).sort((a,b)=>(Math.abs(b.diff||0)-Math.abs(a.diff||0))||b.pct-a.pct)
- const rows=all.filter(r=>!$('#dfav').checked||stars.has(r.g.id))
+ const rows=all
  $('#dtime').textContent=t
  const cn=beijing(),valid=latest
  const cash=snap?.money?.day===day?snap.money:null
@@ -269,18 +281,17 @@ function draw(refresh=false){
  return `<g data-id="${r.g.id}"${r===focus?' class="rotation-focus"':''}><title>${r.g.name} · ${r.pct}% / ${v}</title><polyline fill="none" stroke="${c}" opacity=".35" stroke-width="2" points="${path}"/><circle cx="${a}" cy="${b}" r="${Math.min(14,5+Math.sqrt(r.amount||0)/5)}" fill="${c}" stroke="white" opacity=".8"/>${r===focus?'<text x="'+(a>340?a-95:a+9)+'" y="'+(b-8)+'">'+r.g.name+'</text>':''}</g>`
  }).join('')
  const events=[]
- const limit=Number(store.getItem('desk-limit')||2)
+ const savedLimit=Number(store.getItem('diffusion-limit'))
+ const limit=limits.includes(savedLimit)?savedLimit:5
  const cooldown=new Map()
- for(const k of times.slice(0,index+1)){
- const back=prior(times,k,win);if(!back)continue
- for(const g of marketData.groups){
- if($('#dfav').checked&&!stars.has(g.id))continue
- const p=frames[k][g.id],q=frames[back][g.id]
- if(!p||!q||p[2]!==q[2])continue
- const delta=+(p[0]-q[0]).toFixed(2),key=g.id+':'+Math.sign(delta)
- if(Math.abs(delta)<limit||min(k)-cooldown.get(key)<10)continue
+ for(const {g,series} of rows){
+ for(const {k,delta,flag,label} of series){
+ if(delta==null||Math.abs(delta)+1e-8<limit)continue
+ const key=g.id+':'+Math.sign(delta)
+ if(min(k)-cooldown.get(key)<10)continue
  cooldown.set(key,min(k))
- events.push('<div data-id="'+g.id+'">'+k+'　'+g.name+'　'+metric(delta)+' 个百分点</div>')
+ const warning=flag&&delta<0
+ events.push('<div class="'+(warning?'tideWarn':'')+'" data-id="'+g.id+'">'+k+'　'+g.name+(warning?' · '+label:'')+'　扩散率 '+win+'分 '+metric(delta)+' 个百分点</div>')
  if(refresh&&sound&&live&&marketData.isIntraday&&k===t&&Date.now()-Date.parse(day+'T'+t+':00+08:00')<180000&&!(Date.now()-alerted.get(key)<600000)){
  alerted.set(key,Date.now())
  if(Date.now()-(alerted.get('last')||0)>3000){
@@ -289,21 +300,6 @@ function draw(refresh=false){
  }
  }
  }
- }
- for(const r of rows)for(const v of r.series){
-  if(!v.alert)continue
-  events.push('<div class="tideWarn" data-id="'+r.g.id+'">'+v.k+'　'+r.g.name+' · '+v.label+'　扩散率 '+v.value.toFixed(1)+'%　'+(v.delta!=null&&v.delta<=-tideLimit?win+'分 '+signed(v.delta):'距高点 '+signed(v.drop))+' 个百分点</div>')
-  const key='tide:'+r.g.id
-  const age=Date.now()-Date.parse(day+'T'+v.k+':00+08:00')
-  if(refresh&&sound&&live&&marketData.isIntraday&&stamp===v.k&&age>=0&&age<180000&&!(Date.now()-alerted.get(key)<600000)){
-   alerted.set(key,Date.now())
-   if(Date.now()-(alerted.get('last')||0)>3000){
-    alerted.set('last',Date.now())
-    const osc=ctx.createOscillator(),gain=ctx.createGain()
-    gain.gain.value=.04;osc.frequency.value=530;osc.frequency.linearRampToValueAtTime(260,ctx.currentTime+.35)
-    osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.36)
-   }
-  }
  }
  events.sort((a,b)=>a.split('>')[1].slice(0,5).localeCompare(b.split('>')[1].slice(0,5)))
  const stockX=$('.dstock')?.scrollLeft||0
@@ -333,11 +329,13 @@ function draw(refresh=false){
  </div>
  <div class="lower">
  <div class="dbox stock-panel">${focus?stocksTable(focus.g,snap):'请选择分组'}</div>
- <div class="dbox timeline"><b>实时事件时间轴</b>　<label>多头阈值 <select id="dlimit">${[1,2,3,5].map(v=>'<option '+(limit===v?'selected':'')+'>'+v+'</option>').join('')}</select> 个百分点</label>
+ <div class="dbox timeline"><b>实时事件时间轴</b>　<label>扩散率 <select id="dlimit">${limits.map(v=>'<option '+(limit===v?'selected':'')+'>'+v+'</option>').join('')}</select> 个百分点</label>
  <div class="devents">${events.reverse().join('')||'暂无满足条件的变化'}</div></div>
 </div>
 
  ${overview&&focus?'<details class="pathbox"><summary>展开个股阶段迁移统计</summary>'+migration(focus.g)+'</details>':''}`
+ axisObserver?.disconnect()
+ if(axisObserver)for(const svg of panel.querySelectorAll('.triptych svg'))axisObserver.observe(svg)
  for(const chart of [mainChart,aiChart])chart.trendControls(root,()=>draw())
  if(same&&$('.dstock'))$('.dstock').scrollLeft=stockX
  $('.dlist').scrollTop=scroll
@@ -368,11 +366,15 @@ function boardCards(board,cash){
   const [price,delta,pct]=board?.indices?.[i]||[]
   return '<div class="idx"><span>'+name+'</span><b style="color:'+color(pct)+'">'+(price?.toFixed(2)??'—')+'</b><small style="color:'+color(pct)+'"><span>'+signed(delta)+'</span><span>'+signed(pct)+(pct==null?'':'%')+'</span></small></div>'
  }).join('')
- const [up,down,n]=cash?.market||[],flat=n-up-down
- const breadth=n?'<div class="breadth"><div><span>跌 '+down+'</span><span>平 '+flat+'</span><span>涨 '+up+'</span></div><div class="rail"><i style="flex:'+down+'"></i><i style="flex:'+flat+'"></i><i style="flex:'+up+'"></i></div></div>':'<div>涨跌平家数　—</div>'
- const amt=board?.amount,yday=board?.yesterday
+ const ths=board?.ths
+ const [up,down,n]=ths?.market||cash?.market||[],flat=n-up-down
+ const source=ths?'同花顺':cash?'新浪':''
+ const flow=ths?.net!=null?ths:cash
+ const flowLabel=ths?.net!=null?'同花顺汇总':cash?'新浪主力':'暂无快照'
+ const breadth=n?'<div class="breadth"><span>涨跌平<small>' +source+'</small></span><div><span>跌 '+down+'</span><span>平 '+flat+'</span><span>涨 '+up+'</span></div><div class="rail"><i style="flex:'+down+'"></i><i style="flex:'+flat+'"></i><i style="flex:'+up+'"></i></div></div>':'<div class="breadth">涨跌平　—</div>'
+ const amt=ths?.amount??board?.amount,yday=ths?.yesterday??board?.yesterday
  const diff=amt!=null&&yday!=null?amt-yday:null
- return indices+breadth+'<div class="fund-card"><span>大盘资金净流入</span><b>'+metric(cash?.net)+' 亿</b><small>新浪主力 '+(cash?.time||'—')+'</small></div><div class="amount"><span>沪深成交额</span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'
+ return indices+'<div class="fund-card"><span>大盘资金净流入</span><b>'+metric(flow?.net)+' 亿</b><small>'+flowLabel+' '+(flow?.time||'—')+'</small></div><div class="amount"><span>沪深成交额<small>'+(ths?'同花顺':amt!=null?'腾讯':'')+'</small></span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
 }
 let stockKey=4,stockDir=-1
 function stocksTable(group,snap){
@@ -445,8 +447,7 @@ root.onclick=e=>{
 }
 select.onchange=()=>{pause();return load()}
 slider.oninput=()=>{pause();request++;select.value=day;paintClock();index=+slider.value;draw()}
-$('#dfav').onchange=()=>draw()
-root.onchange=e=>{if(e.target.id==='tideLimit'){tideLimit=+e.target.value;store.setItem('desk-tide-limit',tideLimit);draw()}if(e.target.id==='dlimit'){store.setItem('desk-limit',e.target.value);draw()}}
+root.onchange=e=>{if(e.target.id==='tideLimit'){tideLimit=+e.target.value;store.setItem('desk-tide-limit',tideLimit);draw()}if(e.target.id==='dlimit'){store.setItem('diffusion-limit',e.target.value);draw()}}
 async function boot(){
  try{
   paintClock()
