@@ -1,11 +1,12 @@
-import {beijing,stage as trendStage,compute,live,moneyFrame} from './market.mjs?v=15'
-import {mainChart,aiChart,pairPlot} from './plots.mjs?v=15'
+import {fetchMoney} from './money.mjs?v=21'
+import {beijing,stage as trendStage,compute,live,moneyFrame} from './market.mjs?v=21'
+import {mainChart,aiChart,pairPlot} from './plots.mjs?v=21'
 const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}
 }
 let groups,marketData,cloud,cache,days={},feedMessage='',lastPull=0,fetching=false,remoteAt=0
-let remote={},memo={},auto=true,retryAt=0
+let remote={},memo={},auto=true
 const replayName=d=>'frames:'+d
 function readMemo(d){
  if(!memo[d]){try{memo[d]=JSON.parse(store.getItem(replayName(d)))||{}}catch{memo[d]={}}}
@@ -30,7 +31,7 @@ const read=async path=>{
  if(!res.ok) throw Error(path)
  return res.json()
 }
-const liveTrend={}
+const liveTrend={},liveFlows={}
 const limits=[5,10,15,20,30]
 let tideLimit=Number(store.getItem('desk-tide-limit'))||10
 let frames={},flows={},times=[],day='',win=15,index=0,timer,request=0,selected='',sound=false,ctx
@@ -38,7 +39,7 @@ const alerted=new Map()
 root.className='shell'
 const recorded=new Map(),details=new Map()
 root.innerHTML=`
-<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，页面在前台每 60 秒尝试直取腾讯、同花顺及新浪数据。新浪资金时间为采集对应的行情分钟，非交易所时间戳。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
@@ -69,7 +70,7 @@ function paintClock(){
 async function download(){
  const [state,index]=await Promise.all([read('state'),read('days')])
  if(!index[state.day])throw Error('数据版本不一致')
- const archive=await read('archive/'+state.day)
+ const archive=await read('archive/'+state.day).catch(()=>remote[state.day]||{})
  if(cloud&&cloud.day+' '+cloud.time>state.day+' '+state.time)return
  cloud=state
  days={...days,...index}
@@ -91,7 +92,8 @@ function present(state,refresh=false){
  const hist=remote[state.day]
  day=state.day
  frames={...hist?.frames,...local}
- flows={...hist?.flows,...moneyFrame(groups,state)}
+ Object.assign(liveFlows[day]??={},moneyFrame(groups,state))
+ flows={...hist?.flows,...liveFlows[day]}
  times=Object.keys(frames).filter(k=>k<=state.time).sort()
  slider.max=times.length-1;index=times.length-1
  draw(refresh);paintClock()
@@ -107,7 +109,7 @@ async function load(){
   const data={...hist?.frames,...readMemo(date)}
   const ts=Object.keys(data).sort()
   if(!ts.length)throw Error('暂无记录')
-  day=date;frames=data;flows=hist?.flows||{};times=ts
+  day=date;frames=data;flows={...hist?.flows,...liveFlows[date]};times=ts
   slider.max=ts.length-1;index=0;draw()
  }catch{if(id===request)$('#dstatus').textContent='该日期暂无记录，请切换日期。'}
 }
@@ -115,23 +117,33 @@ async function poll(force=false){
  const cn=beijing()
  paintClock()
  const closing=force&&cn.closing
- if(fetching||select.value||(!cn.active&&!closing)||(!force&&(!auto||document.hidden||Date.now()-lastPull<59500||Date.now()<retryAt)))return
+ if(fetching||select.value||(!cn.active&&!closing)||(!force&&(!auto||document.hidden||Date.now()-lastPull<59500)))return
  fetching=true;lastPull=Date.now();paintClock()
  try{
+  if(!groups)groups=await fetch('groups.json',{cache:'no-store'}).then(r=>r.json())
   if(!cloud||Date.now()-remoteAt>900000)await download().catch(()=>{})
   if(!cloud)throw Error('未取得基准快照')
-  const base=cache&&cache.day>cloud.day?cache:cloud
+  const base=cache&&cache.day+' '+cache.time>cloud.day+' '+cloud.time?cache:cloud
   const state=await live(base,cn,closing)
+  if(select.value||(!force&&(!auto||document.hidden)))return
+  const fallback=[cache,cloud].filter(x=>x?.money?.day===state.day&&x.money.time<=state.time).map(x=>x.money).sort((a,b)=>b.time.localeCompare(a.time))[0]
+  state.money=fallback??null
+  let fundsFailed=false
+  try{state.money=await fetchMoney(state,closing)}catch{fundsFailed=true}
+  if(fundsFailed&&Date.now()-remoteAt>60000&&beijing().active){
+   await download().catch(()=>{})
+   if(cloud.money?.day===state.day&&cloud.money.time<=state.time&&(!state.money||state.money.time<cloud.money.time))state.money=cloud.money
+  }
   if((!closing&&!beijing().active)||select.value||(!auto&&!force))return
   if(cache&&state.day+' '+state.time<cache.day+' '+cache.time)throw Error('行情时间回退')
-  feedMessage='腾讯直连'
-  retryAt=0
+  feedMessage='腾讯直连'+(fundsFailed?' · 资金直连未更新':'')
   present(state,true);menu()
   store.setItem('latest',JSON.stringify(state))
  }catch(err){
-  feedMessage=err.message.includes('未开盘')?'未开盘 · 暂停 30 分钟':'直连未更新 · 使用快照'
-  if(err.message.includes('未开盘'))retryAt=Date.now()+1800000
+  feedMessage=err.message.includes('未开盘')?'等待开盘 · 60 秒后重试':'直连未更新 · 使用快照'
+  if(beijing().active&&Date.now()-remoteAt>60000)await download().catch(()=>{})
   if(!select.value&&cloud&&(!cache||cloud.day+' '+cloud.time>cache.day+' '+cache.time))present(cloud)
+  else if(!select.value&&cache&&cloud?.money?.day===cache.day&&cloud.money.time<=cache.time&&(!cache.money||cloud.money.time>cache.money.time))present({...cache,money:cloud.money})
   else if(!select.value&&cache)draw()
   else if(!cache)$('#dstatus').textContent='数据源不可用，请刷新重试。'
  }finally{fetching=false;paintClock()}
@@ -258,11 +270,12 @@ function draw(refresh=false){
  const cash=snap?.money?.day===day?snap.money:null
  const board=snap?.board??null
  const age=cn.day===day?min(cn.time)-min(t):Infinity
- const warning=live&&(day!==cn.day||cn.active&&age>3||cn.closing&&t<'15:00'||feedMessage.includes('未更新'))
+ const staleFunds=live&&cn.active&&(!cash||min(t)-min(cash.time)>3)
+ const warning=live&&(staleFunds||day!==cn.day||cn.active&&age>3||cn.closing&&t<'15:00'||feedMessage.includes('未更新'))
  const coverage=valid?Object.values(cache.stocks).filter(q=>q[1]).length:0
  $('#dstatus').className=warning?'warn':''
  $('#dstatus').textContent=live?[day+' '+t,feedMessage||'站点快照',coverage+'/'+Object.keys(cache.bars).length+' 只',day!==cn.day?'非今日数据':cn.active&&age>3?'延迟 '+age+' 分钟':''].filter(Boolean).join(' · '):day+' '+t+' · 历史快照'
- $('#dnote').textContent=all.length+' 组 · 结构 '+(base||'—')+' → '+t+' · 资金 '+(cash?cash.source+' '+cash.time:ft||'未同步')
+ $('#dnote').textContent=all.length+' 组 · 结构 '+(base||'—')+' → '+t+' · 资金 '+(cash?cash.source+' '+cash.time:ft||'未同步')+(staleFunds?' · 资金延迟':'')
  const validGroups=all.filter(r=>r.tide?.reliable)
  const temp=validGroups.length?validGroups.reduce((s,r)=>s+r.tide.value,0)/validGroups.length:null
  const scored=all.filter(r=>r.score!=null)
@@ -469,6 +482,6 @@ async function boot(){
   $('#dstatus').textContent='快照加载失败，请点击刷新。'
  }
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&groups)poll()})
-setInterval(()=>{if(groups)poll()},5000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+setInterval(()=>poll(),5000)
 boot()

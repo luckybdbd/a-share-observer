@@ -135,7 +135,10 @@ export function summarizeTHS(rows,day,time){
  return {time,market:[up,down,total],mainNet:Number.isFinite(net)?+(net/1e8).toFixed(2):null,amount:amount/1e8}
 }
 export async function thsBoard(day,time,base){
- const rows=await Promise.all(thsCodes.map(async c=>(await thsQuote('realhead/hs_'+c+'/last')).items))
+ const rows=await Promise.all(thsCodes.map(async c=>{
+  const query=()=>thsQuote('realhead/hs_'+c+'/last')
+  return (await query().catch(query)).items
+ }))
  const result=summarizeTHS(rows,day,time)
  if(result&&time==='15:00'){
   try{
@@ -172,7 +175,8 @@ export async function live(seed,clock=beijing(),settle=false){
  const missing=benchmarks.filter(k=>indexRows[k]?.[4]!==day)
  if(missing.length)Object.assign(indexRows,await batch(missing).catch(()=>({})))
  const index=indexRows.sh000001
- if(index?.[4]!==day)throw Error('指数未开盘，保留最近快照')
+ if(!index)throw Error('指数无报价')
+ if(index[4]!==day)throw Error('指数未开盘，保留最近快照')
  const time=closing?'15:00':index[5]
  if(closing&&index[5]<'15:00')throw Error('指数尚未收盘')
  if(!closing&&(time<'09:30'||time>='15:00'||(time>='11:30'&&time<'13:00')||Math.abs(Date.parse(day+'T'+clock.time+'Z')-Date.parse(day+'T'+time+'Z'))>180000))throw Error('指数时间异常')

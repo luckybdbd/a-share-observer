@@ -34,7 +34,8 @@ function el(k){
 }
 globalThis.document={querySelector:el,addEventListener(){},hidden:true}
 globalThis.Option=class{}
-globalThis.setInterval=()=>{}
+let tick
+globalThis.setInterval=fn=>{tick=fn}
 globalThis.fetch=async path=>({ok:true,json:()=>json('site/'+path)})
 await import('../site/observer.mjs')
 await new Promise(r=>setTimeout(r,40))
@@ -138,3 +139,62 @@ if(json('feed/days.json')['2026-12-21']&&json('feed/archive/2026-12-21.json').de
  assert(el('#dmain').innerHTML.includes('data-stage='))
 }
 console.log('Trading hours, MA phases, data, ranking and replay passed.')
+
+// Drive the real page timer across a new trading day with local provider fixtures.
+const realNow=Date.now
+let time='09:29',calls=0,failMoney=false
+Date.now=()=>Date.parse('2030-01-07T'+time+':00+08:00')
+const symbols=Object.keys(seed.bars).map(c=>(c.startsWith('92')?'bj':c.startsWith('6')?'sh':'sz')+c)
+const sampleSymbols=[...new Set([...symbols,...Array.from({length:5300},(_,i)=>'sh60'+String(i).padStart(4,'0'))])].slice(0,5100)
+// Fill out the market beyond the tracked stocks with valid exchange codes.
+for(let i=0;i<4000;i++)sampleSymbols.push('sz00'+String(i).padStart(4,'0'))
+const moneySymbols=[...new Set(sampleSymbols)].filter(k=>/^(sh(60[0153]|68[89])|sz(00[0-3]|30[012])|bj92\d)\d{3}$/.test(k)).slice(0,5100)
+globalThis.fetch=async url=>{
+ calls++
+ if(!url.startsWith('https:'))return {ok:true,json:()=>json('site/'+url)}
+ if(url.includes('fqkline'))return {ok:true,json:()=>({data:{sh000001:{day:[[seed.base],[seed.day],['2030-01-07']]}}})}
+ if(url.includes('MoneyFlow')){
+  if(failMoney)throw Error('offline')
+  const i=(Number(new URL(url).searchParams.get('page'))-1)*1000
+  return {ok:true,json:()=>moneySymbols.slice(i,i+1000).map(symbol=>({symbol,changeratio:0.01,amount:1e8,r0_net:time==='09:30'?1e8:2e8}))}
+ }
+ if(!url.startsWith('https://qt.gtimg.cn'))throw Error('optional feed offline')
+ const quotes=url.split('q=')[1].split('&')[0].split(',').map(sym=>{
+  const a=Array(51).fill('1')
+  a[30]='20300107'+time.replace(':','')+'00'
+  a[37]='10000';a[3]=time==='09:30'?'17.31':'19.82'
+  return 'v_'+sym+'="'+a.join('~')+'";'
+ }).join('')
+ return {ok:true,arrayBuffer:()=>Buffer.from(quotes)}
+}
+document.hidden=false
+el('.dbar select').value=''
+await tick()
+assert.equal(calls,0)
+time='09:30';await tick()
+assert(el('#dstatus').textContent.includes('2030-01-07 09:30'),el('#dstatus').textContent)
+assert(el('#dnote').textContent.includes('新浪 09:30'))
+assert(el('#dmain').innerHTML.includes('17.31'))
+const first=calls
+time='09:30';await tick();assert.equal(calls,first)
+time='09:31';await tick()
+assert(el('#dmain').innerHTML.includes('19.82'))
+assert(el('#dnote').textContent.includes('新浪 09:31'))
+failMoney=true;time='09:32';await tick()
+assert(el('#dstatus').textContent.includes('资金直连未更新'))
+assert(el('#dnote').textContent.includes('新浪 09:31'))
+failMoney=false
+const beforePause=calls
+time='09:40';document.hidden=true;await tick();assert.equal(calls,beforePause)
+document.hidden=false;el('.dbar select').value=seed.day;await tick();assert.equal(calls,beforePause)
+el('.dbar select').value='';time='09:45';await tick()
+assert(el('#dmain').innerHTML.includes('共振按同窗变化'))
+assert(el('#dnote').textContent.includes('新浪 09:45'))
+const beforeLunch=calls
+time='11:30';await tick();time='12:59';await tick();assert.equal(calls,beforeLunch)
+time='13:00';await tick()
+assert(el('#dnote').textContent.includes('新浪 13:00'))
+const afterLunch=calls
+time='15:00';await tick();assert.equal(calls,afterLunch)
+Date.now=realNow
+console.log('Opening, minute updates, funding failure, lunch break, resumption and close passed.')
