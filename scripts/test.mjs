@@ -1,4 +1,4 @@
-import {beijing,stage,compute,live} from '../site/market.mjs'
+import {beijing,stage,compute,live,strength} from '../site/market.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'))
@@ -14,12 +14,14 @@ assert.equal(stage([1,2,3,4,5,6,7,8,9,10,11]),'多')
 assert.equal(stage([11,10,9,8,7,6,5,4,3,2,1]),'空')
 assert.equal(stage([11,10,9,8,7,6,5,4,3,2,7]),'空转多')
 assert.equal(stage([1,2,3,4,5,6,7,8,9,10,5]),'多转空')
+assert.equal(strength(1,0,0,0,1),300)
+assert.equal(strength(0,0,0,1,1),-100)
 const snap=compute(groups,seed)
 assert.equal(Object.keys(snap.frame).length,groups.length)
 for(const g of groups){
  const [,candidate,n,score,bull]=snap.frame[g.id]
  assert.equal(n,g.codes.length);assert(bull+candidate<=n)
- assert(score>=-50&&score<=80)
+ assert(score>=-100&&score<=300)
 }
 const elMap=new Map()
 function el(k){
@@ -32,9 +34,11 @@ globalThis.setInterval=()=>{}
 globalThis.fetch=async path=>({ok:true,json:()=>json('site/'+path)})
 await import('../site/observer.mjs')
 await new Promise(r=>setTimeout(r,40))
+assert(el('#desk').innerHTML.includes('跳级 × 3'))
+assert(el('#desk').innerHTML.includes('多 ＋ 空转多'))
 function rendered(){
  const s=el('#dmain').innerHTML
- assert(s?.includes('扩散率 · 退潮榜'))
+ for(const label of ['分组排行榜','重点分组多占比','结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)
  assert(!s.includes('NaN')&&!s.includes('undefined'))
  assert.equal((s.match(/<tr data-id=/g)||[]).length,groups.length)
 }
@@ -47,7 +51,7 @@ for(const g of groups.slice(0,2)){
  assert.equal(markers.at(-1)[1],g.id)
  assert(html.includes('<div class="dfocus">'+g.name+'　'))
 }
-for(const key of ['yesterday','delta','value']){
+for(const key of ['yesterday','bullChange','pct','score','fund','drop','delta','value','label','sync']){
  for(const dir of [1,-1]){
   el('#desk').onclick({target:{closest:()=>({dataset:{tideSort:key}})}})
   rendered()

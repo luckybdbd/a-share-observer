@@ -13,6 +13,14 @@ export function stage(history){
  const above=mean(history,5)-mean(history,10)>1e-8
  return up?(long&&above?'多':'空转多'):(!above&&!long?'空':'多转空')
 }
+export const keyNames=["AI硬件", "AI应用", "网络安全", "机器人", "商业航天", "互金证券", "药", "固态储能", "电", "算力"]
+const pools={
+ 'AI硬件':['PCB','CPO','光上游','半导体芯片','半导体设备','半导体上游','MLCC','存储','AIDC'],
+ '固态储能':['固态锂电','储能'],'电':['电力','电网设备']
+}
+export function strength(direct,confirm,newBull,negative,n){
+ return +(100*(direct*3+confirm*2+newBull-negative)/n).toFixed(1)
+}
 export function compute(groups,state){
  const {bars,stocks,day,time}=state
  const paths={},frame={},list=[],quotes={},stages={},previous={}
@@ -40,13 +48,18 @@ export function compute(groups,state){
   const direct=p['空→多']||0,confirm=p['空转多→多']||0,newBull=p['空→空转多']||0
   const negative=['多→多转空','多→空','多转空→空','空转多→空'].reduce((a,b)=>a+(p[b]||0),0)
   plus+=direct+confirm+newBull;minus+=negative
-  const score=+Math.min(80,Math.max(-50,100*(direct*3+confirm*2+newBull-negative)/n)).toFixed(1)
+  const score=strength(direct,confirm,newBull,negative,n)
   frame[g.id]=[pct,turnBull,n,score,bull,g.sig]
-  previous[g.id]=[prior,n]
+  previous[g.id]=[prior,n,prior-candidates]
   list.push({id:g.id,name:g.name,paths:p,previousCandidates:candidates,negative,newBull})
   stages[g.id]=m
  }
- return {frame,previous,covered,quotes:{stocks:quotes},stages:{stamp:day+' '+time,groups:stages},market:{groups:list,generatedAt:day+' '+time,dataDate:day,overview:{positiveTransitions:plus,negativeTransitions:minus}}}
+ const byName=new Map(groups.map(g=>[g.name,g.codes]))
+ const poolsByKey=keyNames.map(k=>[...new Set((pools[k]||[k]).flatMap(name=>byName.get(name)||[]))])
+ const trend=i=>poolsByKey.map(codes=>codes.length?+(100*codes.filter(c=>paths[c][i]==='多').length/codes.length).toFixed(2):null)
+ const current=trend(1)
+ const dayEntry=[state.base,previous,trend(0),time==='15:00'?current:null]
+ return {frame,dayEntry,current,previous,covered,quotes:{stocks:quotes},stages:{stamp:day+' '+time,groups:stages},market:{groups:list,generatedAt:day+' '+time,dataDate:day,overview:{positiveTransitions:plus,negativeTransitions:minus}}}
 }
 async function fetchData(url,asText=false){
  const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7500)})

@@ -42,8 +42,9 @@ async function update(){
  const file='feed/archive/'+state.day+'.json'
  const archive=fs.existsSync(file)?read(file):{frames:{},flows:{}}
  archive.frames[state.time]=result.frame
+ ;(archive.trends??={})[state.time]=result.current
  Object.assign(archive.flows,moneyFrame(groups,state))
- days[state.day]=[state.base,result.previous]
+ days[state.day]=result.dayEntry
  save(file,archive);save('feed/days.json',days);save('feed/state.json',state)
  console.log('Snapshot',state.day,state.time,result.covered)
 }

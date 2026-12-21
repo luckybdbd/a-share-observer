@@ -201,3 +201,49 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
  #desk .ranks table{min-width:490px}
  #desk .dgrid .quadrant svg{height:calc(100% - 78px)}
 }
+
+/* Ranking and multi-session review */
+@media(min-width:1001px){
+ #desk .dgrid{grid-template-columns:minmax(0,34fr) minmax(0,25fr) minmax(0,41fr);grid-template-rows:var(--top) max(162px,var(--mid))}
+ #desk .ranks{grid-column:2/4}
+ #desk .key-trend{grid-column:1/3}
+ #desk .quadrant>small:last-of-type{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+#desk .ranks{padding:7px 9px}
+#desk .ranks td,#desk .ranks th{padding:3px}
+#desk .ranks .vs{font:inherit;font-weight:600;padding:0}
+#desk .ranks .vs:hover{background:#e4efed;text-decoration:underline}
+#desk .ranks .dlist{height:calc(100% - 48px)}
+#desk .ranks td:first-child,#desk .ranks th:first-child{position:sticky;left:0;background:white}
+#desk .ranks th:first-child{z-index:3;background:#eff5f5}
+#desk .ranks tr.dactive td:first-child{background:#dff2ed}
+#desk .ranks td:first-child button{padding:0 2px}
+#desk .ranks>small{white-space:nowrap;overflow:hidden;display:block;text-overflow:ellipsis}
+#desk .key-trend{position:relative;display:flex;flex-direction:column;gap:4px}
+#desk .trend-head{display:flex;align-items:center;gap:4px}
+#desk .trend-head b{margin-right:auto;border-left:3px solid #007667;padding-left:7px;font-size:14px}
+#desk .trend-head button,#desk .trend-head select{padding:2px 6px}
+#desk .key-body{display:flex;flex:1;min-height:0;gap:7px}
+#desk .key-plot{height:100%;width:0;flex:1;margin:0;touch-action:pan-y;cursor:crosshair}
+#desk .legend{display:grid;grid-template-columns:repeat(2,1fr);width:150px}
+#desk .legend button{background:none;border:0;color:#284846;font-size:11px;text-align:left;padding:0;white-space:nowrap}
+#desk .legend button:before{display:inline-block;content:'';background:var(--c);width:12px;height:3px;margin:0 4px 3px 0;border-radius:2px}
+#desk .legend button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+#desk .key-tip{position:absolute;right:4px;bottom:4px;background:#fff;box-shadow:0 2px 10px #14353426;border-radius:8px;font-size:11px;padding:6px;pointer-events:none}
+#desk .key-tip:not([hidden]){display:grid;grid-template-columns:auto auto;gap:2px 8px}
+#desk .key-tip b{grid-column:1/3}
+#desk .pair-a,#desk .pair-b{font-weight:650;font-size:12px;white-space:nowrap}
+#desk .pair-a{color:#007166}
+#desk .pair-b{color:#7334be}
+#desk .pair-a:before,#desk .pair-b:before{content:'';display:inline-block;width:15px;margin:0 4px 3px 0;border-top:2px solid}
+#desk .pair-b:before{border-top-style:dashed}
+@media(max-width:620px){
+ #desk .key-body{flex-direction:column}
+ #desk .key-plot{width:100%;height:0;font-size:16px}
+ #desk .legend{width:100%;grid-template-columns:repeat(5,1fr);row-gap:4px}
+ #desk .legend button{font-size:10px}
+ #desk .legend button:before{width:7px}
+ #desk .pair small{display:none}
+ #desk .pair-a,#desk .pair-b{font-size:11px}
+ #desk .ranks .dlist{height:calc(100% - 55px)}
+}
