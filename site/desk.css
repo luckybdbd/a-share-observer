@@ -130,7 +130,9 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk .rotation-focus polyline{stroke:var(--selected-mark);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:1}
 #desk .rotation-focus circle{fill:var(--selected-mark);stroke-width:1.5;opacity:1}
 #desk .rotation-focus text{fill:var(--selected-text);font-weight:700;paint-order:stroke;stroke:white;stroke-width:3;pointer-events:none}
-#desk .dfocus{background:#f4edff;color:var(--selected-text);font-weight:600}
+#desk .dgrid .quadrant{display:flex;flex-direction:column}
+#desk .dgrid .quadrant svg{flex:1;min-height:0}
+#desk .dfocus{white-space:normal;text-wrap:pretty;font-size:clamp(11px,.95vw,13px);background:#f4edff;color:var(--selected-text);font-weight:600}
 #desk .dlist,#desk .devents,#desk .dstock,#desk .dres{overscroll-behavior:contain}
 #desk .dgrid .quadrant svg{max-height:none}
 #desk svg text{font-family:"Segoe UI","Microsoft YaHei",sans-serif}

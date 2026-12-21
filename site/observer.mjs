@@ -317,12 +317,12 @@ function draw(refresh=false){
  ${card('市场温度',all.length?temp.toFixed(1)+'%':'—','多头占比 · '+all.length+' 组等权',temperatureColor(+temp.toFixed(1)))}
  ${card('改善板块',scored.length?scored.filter(r=>r.score>0).length+' / '+scored.length:'—','净转多强度为正')}
  </div>
- <div class="dgrid"><div class="dbox quadrant"><b>板块轮动</b>　<small>纵轴 · ${matrix?'净转多强度':'多头占比变化（百分点）'}</small>
+ <div class="dgrid"><div class="dbox quadrant"><b>板块轮动轨迹</b>
  <svg viewBox="0 0 510 300" aria-label="板块轮动四象限">
  <path d="M32 150H482 M${split} 15V280" stroke="#b7c3c6" stroke-dasharray="4 4"/>
  <g fill="#758386"><text x="35" y="20">低位改善</text><text x="410" y="20">强势扩散</text><text x="35" y="276">低位走弱</text><text x="410" y="276">高位回落</text><text x="8" y="154">0</text><text x="30" y="296">0%</text><text x="155" y="296">30%</text><text x="360" y="296">多头占比 → 100%</text></g>${points}</svg>
  <small>点选查看板块 · 尾迹近 30 分钟 · ${ft?'气泡按成交额缩放，有资金增量时按增量着色':'按纵轴正负着色'} · 超界贴边</small>
- <div class="dfocus">${focus?focus.g.name+'　多头 '+focus.pct+'%　候选 '+focus.candidates+'　强度 '+(focus.score??'—')+'　'+focus.sync:''}</div>
+ <div class="dfocus">${focus?focus.g.name+'　多头 '+focus.pct+'%　扩散率 '+(focus.tide?.reliable?focus.tide.value.toFixed(1)+'%':'—')+'　强度 '+(focus.score??'—')+'　'+focus.sync:''}</div>
  </div>
  <div class="dbox ranks"><div class="rank-tools"><b>分组排行榜</b>${[5,15,30].map(w=>'<button data-win="'+w+'" aria-pressed="'+(win===w)+'">'+w+' 分</button>').join('')}
  <a href="https://luckybdbd.github.io/ma-cycle3-backtest/downloads/多空趋势.xlsx" download="多空趋势.xlsx" title="下载多空趋势 Excel">下载股池</a>

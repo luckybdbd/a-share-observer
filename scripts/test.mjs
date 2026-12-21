@@ -82,7 +82,10 @@ for(const g of groups.slice(0,2)){
  const markers=[...html.matchAll(/<g data-id="([^"]+)"([^>]*)>/g)]
  assert.deepEqual(markers.filter(m=>m[2].includes('rotation-focus')).map(m=>m[1]),[g.id])
  assert.equal(markers.at(-1)[1],g.id)
- assert(html.includes('<div class="dfocus">'+g.name+'　'))
+ assert(html.includes('<b>板块轮动轨迹</b>')&&!html.includes('纵轴 ·'))
+ const [,turn,total,,bull]=compute(groups,seed).frame[g.id]
+ assert(html.includes('<div class="dfocus">'+g.name+'　多头 '))
+ assert(html.includes('　扩散率 '+(100*(bull+turn)/total).toFixed(1)+'%　强度 '))
 }
 for(const key of ['yesterday','bullChange','pct','score','fund','drop','delta','value','label','sync']){
  for(const dir of [1,-1]){
