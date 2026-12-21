@@ -1,10 +1,11 @@
 import {historyRows} from './history.mjs'
-import {keyNames} from './market.mjs?v=5'
+import {keyNames as keys,aiNames} from './market.mjs?v=6'
 const colors=['#d94352','#2477d1','#913dd0','#e58b00','#00a2b4','#685ac8','#32944b','#e45ca3','#404ea4','#8a9718']
+const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—'
+function trendPanel(id,title,keyNames,start){
 const dim=new Set()
 let plotData,span=10, offset=0
-const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—'
-export function keyPlot(days,day,t,point){
+function keyPlot(days,day,t,point){
  const rows={...historyRows}
  for(const [d,[prev,,prior,close]] of Object.entries(days)){
   if(close)rows[d]??=close
@@ -12,11 +13,12 @@ export function keyPlot(days,day,t,point){
  }
  if(point && (t!=='15:00'||!rows[day]))rows[day]=point
  else if(!point&&t!=='15:00')delete rows[day]
+ for(const k of Object.keys(rows))rows[k]=rows[k].slice(start,start+keyNames.length)
  const dates=Object.keys(rows).filter(k=>k<=day).sort().slice(-252)
  offset=Math.max(0,Math.min(offset,dates.length-span))
  const end=dates.length-offset
  const list=dates.slice(Math.max(0,end-span),end)
- if(!list.length)return '<b>重点分组多占比</b>　暂无历史'
+ if(!list.length)return '<b>'+title+'</b>　暂无历史'
  const x=i=>39+i*552/Math.max(1,list.length-1),y=n=>115-n*1.04
  plotData={list,rows,x}
  const legend=keyNames.map((k,i)=>'<button data-key="'+i+'" aria-pressed="'+!dim.has(i)+'" style="--c:'+colors[i]+'">'+k+'</button>').join('')
@@ -33,10 +35,12 @@ export function keyPlot(days,day,t,point){
  }).join('')
  const guides=[0,50,100].map(v=>'<path stroke="#dbe5e6" stroke-dasharray="4 4" d="M39 '+y(v)+'H594"/><text x="1" y="'+(y(v)+4)+'">'+v+'%</text>').join('')
  const ticks=[...new Set([0,Math.floor((list.length-1)/2),list.length-1])].map(i=>'<text x="'+(x(i)-17)+'" y="136">'+list[i].slice(5)+'</text>').join('')
- return '<div class="trend-head"><b>重点分组多占比</b><select aria-label="趋势交易日" id="spanDays">'+[5,10,20,60,120,252].map(v=>'<option value="'+v+'" '+(v===span?'selected':'')+'>'+v+' 日</option>').join('')+'</select><button data-pan="1" aria-label="前一段">‹</button><button data-pan="-1" aria-label="后一段">›</button><button data-pan="0">最新</button></div><div class="key-body"><svg class="key-plot" viewBox="0 0 618 140" preserveAspectRatio="none" aria-label="重点分组多占比历史折线图" fill="#66797b">'+guides+ticks+lines+'<line class="cursor" y1="5" y2="115" stroke="#61888b" visibility="hidden"/></svg><div class="legend">'+legend+'</div></div><div class="key-tip" hidden></div>'
+ return '<div class="trend-head"><b>'+title+'</b><select aria-label="'+title+'交易日" class="spanDays">'+[5,10,20,60,120,252].map(v=>'<option value="'+v+'" '+(v===span?'selected':'')+'>'+v+' 日</option>').join('')+'</select><button data-pan="1" aria-label="前一段">‹</button><button data-pan="-1" aria-label="后一段">›</button><button data-pan="0">最新</button></div><div class="key-body"><svg class="key-plot" viewBox="0 0 618 140" preserveAspectRatio="none" aria-label="'+title+'历史折线图" fill="#66797b">'+guides+ticks+lines+'<line class="cursor" y1="5" y2="115" stroke="#61888b" visibility="hidden"/></svg><div class="legend">'+legend+'</div><small>点击图例隐藏 / 显示</small></div><div class="key-tip" hidden></div>'
 }
-export function trendControls(root,redraw){
- const sel=root.querySelector('#spanDays'),svg=root.querySelector('.key-plot')
+function trendControls(host,redraw){
+ const root=host.querySelector('[data-panel="'+id+'"]')
+ if(!root)return
+ const sel=root.querySelector('.spanDays'),svg=root.querySelector('.key-plot')
  if(!svg?.getBoundingClientRect)return
  sel.onchange=()=>{span=+sel.value;offset=0;redraw()}
  const tip=root.querySelector('.key-tip'),line=svg.querySelector('.cursor')
@@ -65,7 +69,8 @@ export function trendControls(root,redraw){
  }
  svg.onpointerleave=()=>{tip.hidden=true;line.setAttribute('visibility','hidden')}
 }
-export function trendClick(b){
+function trendClick(b){
+ if(b?.closest?.('[data-panel]')?.dataset.panel!==id)return false
  if(b?.dataset.key!=null){
   const i=+b.dataset.key
   if(dim.has(i))dim.delete(i)
@@ -79,6 +84,10 @@ export function trendClick(b){
  }
  return false
 }
+return {keyPlot,trendClick,trendControls}
+}
+export const mainChart=trendPanel('key','重点分组多占比',keys,0)
+export const aiChart=trendPanel('ai','AI硬件分组多占比',aiNames,keys.length)
 export function pairPlot(g,samples,t){
  const x=k=>{const m=+k.slice(0,2)*60 + +k.slice(3);return 40+490*(m-555-(m>=780?90:0))/255}
  const pct=p=>100*p.bull/p.total
@@ -96,5 +105,5 @@ export function pairPlot(g,samples,t){
   })
   return '<path fill="none" stroke="'+c+'" stroke-width="2.3" stroke-dasharray="'+dash+'" d="'+path+'"/>'+dots
  }
- return '<b>'+g.name+' · 分时</b>　<span class="pair-a">扩散率 '+fmt(a.at(-1))+'</span>　<span class="pair-b">多占比 '+fmt(b.at(-1))+'</span>　<small>'+t+'</small><svg viewBox="0 0 555 119" aria-label="扩散率和多占比分时走势"><g fill="#607271"><text y="14">'+hi+'%</text><text y="98">'+lo+'%</text><text x="39" y="116">09:15</text><text x="250" y="116">11:30 / 13:00</text><text x="497" y="116">15:00</text></g><path stroke="#dae6e4" stroke-dasharray="4 4" d="M40 9H530M40 94H530M299 9V94"/>'+line(a,'#008377','none')+line(b,'#803bd2','6 3')+'</svg>'
+ return '<b>'+g.name+' · 分时</b>　<span class="pair-a">扩散率 '+fmt(a.at(-1))+'</span>　<span class="pair-b">多占比 '+fmt(b.at(-1))+'</span>　<small>'+t+'</small><svg viewBox="0 0 555 119" preserveAspectRatio="none" aria-label="扩散率和多占比分时走势"><g fill="#607271"><text y="14">'+hi+'%</text><text y="98">'+lo+'%</text><text x="39" y="116">09:15</text><text x="250" y="116">11:30 / 13:00</text><text x="493" y="116">15:00</text></g><path stroke="#dae6e4" stroke-dasharray="4 4" d="M40 9H530M40 94H530M299 9V94"/>'+line(a,'#f2ba00','none')+line(b,'#ed4a98','6 3')+'</svg>'
 }

@@ -14,12 +14,17 @@ export function stage(history){
  return up?(long&&above?'多':'空转多'):(!above&&!long?'空':'多转空')
 }
 export const keyNames=["AI硬件", "AI应用", "网络安全", "机器人", "商业航天", "互金证券", "药", "固态储能", "电", "算力"]
+export const aiNames=["PCB", "CPO", "光上游", "半导体芯片", "半导体设备", "半导体上游", "MLCC", "存储"]
 const pools={
  'AI硬件':['PCB','CPO','光上游','半导体芯片','半导体设备','半导体上游','MLCC','存储','AIDC'],
  '固态储能':['固态锂电','储能'],'电':['电力','电网设备']
 }
 export function strength(direct,confirm,newBull,negative,n){
  return +(100*(direct*3+confirm*2+newBull-negative)/n).toFixed(1)
+}
+export function trailing(price,bars,n){
+ const prior=bars?.at(-n)
+ return price>0&&prior>0?+((price/prior-1)*100).toFixed(2):null
 }
 export function compute(groups,state){
  const {bars,stocks,day,time}=state
@@ -31,7 +36,7 @@ export function compute(groups,state){
   const rate=q?.[2]??null
   if(q?.[1])covered++
   paths[c]=[stage(h),q?.[1]?stage(h.concat(price)):stage(h)]
-  quotes[c]=[q?.[0]||c,rate,state.money?.funds[c]??null]
+  quotes[c]=[q?.[0]||c,q?.[1]??null,rate,q?.[3]??null,q?.[4]??null,state.money?.funds[c]??null,trailing(q?.[1],h,10),trailing(q?.[1],h,30)]
  }
  for(const g of groups){
   const m={},counts={'多':0,'空转多':0,'多转空':0,'空':0},p={}
@@ -55,7 +60,7 @@ export function compute(groups,state){
   stages[g.id]=m
  }
  const byName=new Map(groups.map(g=>[g.name,g.codes]))
- const poolsByKey=keyNames.map(k=>[...new Set((pools[k]||[k]).flatMap(name=>byName.get(name)||[]))])
+ const poolsByKey=[...keyNames,...aiNames].map(k=>[...new Set((pools[k]||[k]).flatMap(name=>byName.get(name)||[]))])
  const trend=i=>poolsByKey.map(codes=>codes.length?+(100*codes.filter(c=>paths[c][i]==='多').length/codes.length).toFixed(2):null)
  const current=trend(1)
  const dayEntry=[state.base,previous,trend(0),time==='15:00'?current:null]
@@ -71,21 +76,53 @@ async function sessions(){
  const item=data.data.sh000001
  return (item.day||item.qfqday).map(x=>x[0])
 }
-async function batch(symbols){
+export async function batch(symbols){
  const str=await fetchData('https://qt.gtimg.cn/q='+symbols.join(',')+'&rt='+Date.now(),true)
  const rows={}
  for(const m of str.matchAll(/v_((?:sz|sh|bj)\d{6})="([^"]+)"/g)){
   const a=m[2].split('~'),date=a[30]||''
   if(!/^\d{14}$/.test(date)||!(+a[3]>0&&+a[4]>0))continue
-  rows[m[1]]=[a[1],+a[3],a[32]?+a[32]:null,+a[4],date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8),date.slice(8,10)+':'+date.slice(10,12),+a[37]/10000]
+  rows[m[1]]=[a[1],+a[3],a[32]?+a[32]:null,+a[4],date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8),date.slice(8,10)+':'+date.slice(10,12),a[37]?+a[37]/10000:null,a[49]?+a[49]:null,a[38]?+a[38]:null,a[31]?+a[31]:null]
  }
  return rows
+}
+const benchmarks=['sh000001','sz399001','sz399006','sh000680']
+const tapes=new Map()
+async function priorTape(symbol,base){
+ const key=symbol+base
+ if(!tapes.has(key)){
+  const data=await fetchData('https://web.ifzq.gtimg.cn/appstock/app/day/query?code='+symbol)
+  const tape=data.data[symbol].data.find(d=>d.date===base.replaceAll('-',''))
+  if(!tape)throw Error('缺少上个交易日分时')
+  tapes.set(key,new Map(tape.data.map(line=>{
+   const [time,,,amount]=line.split(/\s+/)
+   return [time,+amount/1e8]
+  })))
+ }
+ return tapes.get(key)
+}
+export async function marketBoard(rows,day,base,time){
+ const indices=benchmarks.map(code=>{
+  const q=rows[code]
+  return q?.[4]===day&&(time!=='15:00'||q[5]>='15:00')?[q[1],q[9],q[2]]:null
+ })
+ const amounts=benchmarks.slice(0,2).map((code,i)=>indices[i]&&rows[code][6])
+ const amount=amounts.every(Number.isFinite)?amounts[0]+amounts[1]:null
+ let yesterday=null
+ try{
+  const [sh,sz]=await Promise.all(benchmarks.slice(0,2).map(code=>priorTape(code,base)))
+  const stamp=time.replace(':','')
+  const total=sh.get(stamp)+sz.get(stamp)
+  if(Number.isFinite(total)&&total>0)yesterday=total
+ }catch{}
+ return {indices,amount,yesterday}
 }
 export async function live(seed,clock=beijing(),settle=false){
  const closing=settle&&clock.closing
  if(!clock.active&&!closing)throw Error('休盘暂停')
  const day=clock.day,codes=Object.keys(seed.bars),rows={}
- const index=(await batch(['sh000001'])).sh000001
+ const indexRows=await batch(benchmarks)
+ const index=indexRows.sh000001
  if(index?.[4]!==day)throw Error('指数未开盘，保留最近快照')
  const time=closing?'15:00':index[5]
  if(closing&&index[5]<'15:00')throw Error('指数尚未收盘')
@@ -116,18 +153,19 @@ export async function live(seed,clock=beijing(),settle=false){
   let h=seed.bars[code]
   if(base!==seed.base){
    const close=ok?q[3]:seed.stocks[code]?.[1]
-   if(close)h=h.slice(-11).concat(close)
+   if(close)h=h.slice(-29).concat(close)
   }
   if(ok){
    fresh++
-   stocks[code]=[q[0],q[1],q[2]]
+   stocks[code]=[q[0],q[1],q[2],q[7],q[8]]
    volumes[code]=q[6]||0
   }else stocks[code]=[q?.[0]||seed.stocks[code]?.[0]||code,null,null]
   bars[code]=h
  }
  if(closing&&Object.values(rows).some(q=>q[4]===day&&q[5]>='09:30'&&q[5]<'15:00'))throw Error('部分个股尚未收盘')
  if(fresh<codes.length*.95)throw Error('行情覆盖不足，保留上次快照')
- return {day,time,base,bars,stocks,volumes,money:seed.day===day?seed.money:null}
+ const board=await marketBoard(indexRows,day,base,time)
+ return {day,time,base,bars,stocks,volumes,board,money:seed.day===day?seed.money:null}
 }
 export function moneyFrame(groups,state){
  const m=state.money

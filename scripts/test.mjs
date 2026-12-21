@@ -1,4 +1,4 @@
-import {beijing,stage,compute,live,strength} from '../site/market.mjs'
+import {beijing,stage,compute,live,strength,trailing} from '../site/market.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'))
@@ -16,6 +16,8 @@ assert.equal(stage([11,10,9,8,7,6,5,4,3,2,7]),'空转多')
 assert.equal(stage([1,2,3,4,5,6,7,8,9,10,5]),'多转空')
 assert.equal(strength(1,0,0,0,1),300)
 assert.equal(strength(0,0,0,1,1),-100)
+assert.equal(trailing(120,Array(30).fill(100),30),20)
+assert.equal(trailing(120,[100],30),null)
 const snap=compute(groups,seed)
 assert.equal(Object.keys(snap.frame).length,groups.length)
 for(const g of groups){
@@ -38,11 +40,18 @@ assert(el('#desk').innerHTML.includes('跳级 × 3'))
 assert(el('#desk').innerHTML.includes('多 ＋ 空转多'))
 function rendered(){
  const s=el('#dmain').innerHTML
- for(const label of ['分组排行榜','重点分组多占比','结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)
+ for(const label of ['分组排行榜','重点分组多占比','AI硬件分组多占比','科创综指','沪深成交额','量比','换手','30日涨幅','结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)
  assert(!s.includes('NaN')&&!s.includes('undefined'))
  assert.equal((s.match(/<tr data-id=/g)||[]).length,groups.length)
 }
 rendered()
+assert(el('#dmain').innerHTML.includes('多占比 ↓'))
+for(const stock of [3,4,5,6,7,8]){
+ for(let i=0;i<2;i++){
+  el('#desk').onclick({target:{closest:()=>({dataset:{stock:String(stock)}})}})
+  rendered()
+ }
+}
 for(const g of groups.slice(0,2)){
  el('#desk').onclick({target:{closest:s=>s==='[data-id]'?{dataset:{id:g.id}}:null}})
  const html=el('#dmain').innerHTML
