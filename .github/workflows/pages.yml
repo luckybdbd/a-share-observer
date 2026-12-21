@@ -1,0 +1,76 @@
+name: Observer Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # UTC, Beijing 09:32–11:17 and 13:02–14:47 on weekdays
+    - cron: '32,47 1 * * 1-5'
+    - cron: '2,17,32,47 2,5,6 * * 1-5'
+    - cron: '2,17 3 * * 1-5'
+concurrency:
+  group: observer-pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    outputs:
+      deploy: ${{ steps.snapshot.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: feed
+          path: feed
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Build and verify market snapshot
+        id: snapshot
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            node scripts/update.mjs --update
+            if [[ -z "$(git -C feed status --porcelain)" ]]; then
+              echo 'No new trading snapshot. Keeping the current deployment.'
+              exit 0
+            fi
+          else
+            node scripts/update.mjs
+          fi
+          node scripts/test.mjs
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            node --input-type=module -e "import {beijing} from './site/market.mjs'; process.exit(beijing().active?0:1)" || exit 0
+            git -C feed config user.name 'github-actions[bot]'
+            git -C feed config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C feed add -- state.json days.json archive
+            git -C feed commit -m "Publish market observation"
+            git -C feed push origin HEAD:feed
+          fi
+          echo 'deploy=yes' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.snapshot.outputs.deploy == 'yes'
+        with:
+          path: site
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'yes'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy static site
+        id: pages
+        uses: actions/deploy-pages@v4
