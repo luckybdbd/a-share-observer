@@ -18,6 +18,8 @@ assert.equal(strength(1,0,0,0,1),300)
 assert.equal(strength(0,0,0,1,1),-100)
 assert.equal(trailing(120,Array(30).fill(100),30),20)
 assert.equal(trailing(120,[100],30),null)
+assert(!groups.some(g=>g.id==='defense'||g.name==='军工'))
+assert.deepEqual(new Set(groups.flatMap(g=>g.codes)),new Set(Object.keys(seed.bars)))
 const snap=compute(groups,seed)
 assert.equal(Object.keys(snap.frame).length,groups.length)
 for(const g of groups){

@@ -449,13 +449,13 @@ root.onchange=e=>{if(e.target.id==='tideLimit'){tideLimit=+e.target.value;store.
 async function boot(){
  try{
   paintClock()
-  groups=await fetch('groups.json').then(r=>r.json())
+  groups=await fetch('groups.json',{cache:'no-store'}).then(r=>r.json())
   await download()
   let saved
   try{
    const last=JSON.parse(store.getItem('latest'))
    if(last && last.day+' '+last.time>cloud.day+' '+cloud.time && last.day<=beijing().day
-      && Object.keys(cloud.bars).every(c=>last.bars[c]?.length>=11)){
+      && Object.keys(last.bars).length===Object.keys(cloud.bars).length && Object.keys(cloud.bars).every(c=>last.bars[c]?.length>=11)){
     saved=last
     if(last.day===cloud.day && cloud.money && (!last.money||last.money.time<cloud.money.time))saved.money=cloud.money
    }
