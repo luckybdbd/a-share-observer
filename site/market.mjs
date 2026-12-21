@@ -1,0 +1,126 @@
+// Pure computation shared between the browser and the static snapshot publisher.
+export function beijing(now=Date.now()){
+ const cn=new Date(now+28800000),stamp=cn.toISOString(),day=stamp.slice(0,10),time=stamp.slice(11,16)
+ const weekday=cn.getUTCDay()%6!==0
+ const active=weekday&&((time>='09:30'&&time<'11:30')||(time>='13:00'&&time<'15:00'))
+ return {day,time,active,label:active?'交易时段':weekday&&time>='11:30'&&time<'13:00'?'午间休盘':weekday&&time<'09:30'?'盘前':'休市'}
+}
+const sym=c=>(c.startsWith('92')?'bj':c.startsWith('6')?'sh':'sz')+c
+const mean=(arr,n)=>arr.slice(-n).reduce((a,b)=>a+b,0)/n
+export function stage(history){
+ if(history.length<11||!history.slice(-11).every(v=>Number.isFinite(v)&&v>0))throw Error('日线不足')
+ const p=history.at(-1),up=p>history.at(-6),long=p>history.at(-11)
+ const above=mean(history,5)-mean(history,10)>1e-8
+ return up?(long&&above?'多':'空转多'):(!above&&!long?'空':'多转空')
+}
+export function compute(groups,state){
+ const {bars,stocks,day,time}=state
+ const paths={},frame={},list=[],quotes={},stages={},previous={}
+ let plus=0,minus=0,covered=0
+ for(const [c,h] of Object.entries(bars)){
+  const q=stocks[c]
+  const price=q?.[1]||h.at(-1)
+  const rate=q?.[2]??null
+  if(q?.[1])covered++
+  paths[c]=[stage(h),q?.[1]?stage(h.concat(price)):stage(h)]
+  quotes[c]=[q?.[0]||c,rate,state.money?.funds[c]??null]
+ }
+ for(const g of groups){
+  const m={},counts={'多':0,'空转多':0,'多转空':0,'空':0},p={}
+  let prior=0,candidates=0
+  for(const c of g.codes){
+   const [a,b]=paths[c]
+   if(a==='多'||a==='空转多')prior++
+   if(a==='空转多')candidates++
+   m[c]=b;counts[b]++
+   const key=a+'→'+b;p[key]=(p[key]||0)+1
+  }
+  const n=g.codes.length,bull=counts['多'],turnBull=counts['空转多']
+  const pct=+(100*bull/n).toFixed(2)
+  const direct=p['空→多']||0,confirm=p['空转多→多']||0,newBull=p['空→空转多']||0
+  const negative=['多→多转空','多→空','多转空→空','空转多→空'].reduce((a,b)=>a+(p[b]||0),0)
+  plus+=direct+confirm+newBull;minus+=negative
+  const score=+Math.min(80,Math.max(-50,100*(direct*3+confirm*2+newBull-negative)/n)).toFixed(1)
+  frame[g.id]=[pct,turnBull,n,score,bull,g.sig]
+  previous[g.id]=[prior,n]
+  list.push({id:g.id,name:g.name,paths:p,previousCandidates:candidates,negative,newBull})
+  stages[g.id]=m
+ }
+ return {frame,previous,covered,quotes:{stocks:quotes},stages:{stamp:day+' '+time,groups:stages},market:{groups:list,generatedAt:day+' '+time,dataDate:day,overview:{positiveTransitions:plus,negativeTransitions:minus}}}
+}
+async function fetchData(url,asText=false){
+ const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7500)})
+ if(!r.ok)throw Error('行情源 HTTP '+r.status)
+ return asText?new TextDecoder('gb18030').decode(await r.arrayBuffer()):r.json()
+}
+async function sessions(){
+ const data=await fetchData('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000001,day,,,20,qfq&_='+Date.now())
+ const item=data.data.sh000001
+ return (item.day||item.qfqday).map(x=>x[0])
+}
+async function batch(symbols){
+ const str=await fetchData('https://qt.gtimg.cn/q='+symbols.join(',')+'&rt='+Date.now(),true)
+ const rows={}
+ for(const m of str.matchAll(/v_((?:sz|sh|bj)\d{6})="([^"]+)"/g)){
+  const a=m[2].split('~'),date=a[30]||''
+  if(!/^\d{14}$/.test(date)||!(+a[3]>0&&+a[4]>0))continue
+  rows[m[1]]=[a[1],+a[3],a[32]?+a[32]:null,+a[4],date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8),date.slice(8,10)+':'+date.slice(10,12),+a[37]/10000]
+ }
+ return rows
+}
+export async function live(seed,clock=beijing()){
+ if(!clock.active)throw Error('休盘暂停')
+ const day=clock.day,codes=Object.keys(seed.bars),rows={}
+ const index=(await batch(['sh000001'])).sh000001
+ if(index?.[4]!==day)throw Error('指数未开盘，保留最近快照')
+ const time=index[5]
+ if(time<'09:30'||time>='15:00'||(time>='11:30'&&time<'13:00')||Math.abs(Date.parse(day+'T'+clock.time+'Z')-Date.parse(day+'T'+time+'Z'))>180000)throw Error('指数时间异常')
+ const batches=[]
+ for(let i=0;i<codes.length;i+=65)batches.push(codes.slice(i,i+65).map(sym))
+ await Promise.all(Array.from({length:4},async()=>{
+  while(batches.length){
+   const symbols=batches.shift()
+   for(let i=0;i<2;i++){
+    if(!beijing().active)throw Error('休盘暂停')
+    try{const r=await batch(symbols);Object.assign(rows,r);if(Object.keys(r).length>=symbols.length-1)break}catch{}
+   }
+  }
+ }))
+ let base=seed.base
+ if(seed.day!==day){
+  const dates=await sessions()
+  base=dates.filter(d=>d<day).at(-1)
+  if(!base||dates.filter(d=>d>seed.base&&d<=base).length!==1||base!==seed.day)throw Error('缺少连续交易日，等待补线')
+ }
+ const stocks={},bars={},volumes={}
+ let fresh=0
+ for(const code of codes){
+  const q=rows[sym(code)]
+  const ok=q&&q[4]===day&&q[5]>='09:25'
+  let h=seed.bars[code]
+  if(base!==seed.base){
+   const close=ok?q[3]:seed.stocks[code]?.[1]
+   if(close)h=h.slice(-11).concat(close)
+  }
+  if(ok){
+   fresh++
+   stocks[code]=[q[0],q[1],q[2]]
+   volumes[code]=q[6]||0
+  }else stocks[code]=[q?.[0]||seed.stocks[code]?.[0]||code,null,null]
+  bars[code]=h
+ }
+ if(fresh<codes.length*.95)throw Error('行情覆盖不足，保留上次快照')
+ return {day,time,base,bars,stocks,volumes,money:seed.day===day?seed.money:null}
+}
+export function moneyFrame(groups,state){
+ const m=state.money
+ if(!m||m.day!==state.day)return {}
+ const values={}
+ for(const g of groups){
+  if(g.codes.every(c=>Number.isFinite(m.funds[c]))){
+   const sum=g.codes.reduce((a,c)=>a+m.funds[c],0)
+   values[g.id]=[+sum.toFixed(4),+g.codes.reduce((a,c)=>a+(state.volumes?.[c]||0),0).toFixed(2),g.sig]
+  }
+ }
+ return {[m.time]:[m.source,values]}
+}
