@@ -203,7 +203,7 @@ function ratio(value,change,key){
 }
 function tideTable(rows,focus,minute){
  const ordered=sortedTides(rows)
- const head=[['delta',win+'分Δ'],['drop','较盘中高点'],['label','状态'],['fund','资金净流入·亿'],['sync','资金与结构共振']]
+ const head=[['delta',win+'分Δ'],['drop','较盘中高点'],['label','状态'],['fund','资金净流入·亿'],['score','强度'],['sync','资金与结构共振']]
  const pair=(k,name,y)=>'<th class="ratio-head">'+[[k,name],[y,'较昨日']].map(([key,label])=>'<button data-tide-sort="'+key+'" aria-pressed="'+(tideSort===key)+'">'+label+(tideSort===key?(tideDirection===1?'↑':'↓'):'')+'</button>').join('/')+'</th>'
  return '<div class="dlist"><table><thead><tr><th><button data-tide-sort="default" title="恢复退潮优先">分组</button></th>'+pair('pct','多占比','bullChange')+pair('value','扩散率','yesterday')+head.map(([k,n])=>sortHeader(k,n)).join('')+'</tr></thead><tbody>'+ordered.map(r=>{
  const v=r.tide
@@ -211,7 +211,7 @@ function tideTable(rows,focus,minute){
  ${ratio(r.pct,r.bullChange,'bullChange')}${ratio(v?.value,r.changeYesterday,'yesterday')}
  <td>${metric(v?.delta)}</td>
  <td title="${v?.peak?v.peak.k+' 高点 '+v.peak.value.toFixed(1)+'%':'无可比高点'}">${metric(v?.drop)}</td>
- <td class="${v?.flag?'tideWarn':''}">${r.label}</td><td>${metric(r.fund)}</td><td>${r.sync}</td></tr>`
+ <td class="${v?.flag?'tideWarn':''}">${r.label}</td><td>${metric(r.fund)}</td><td>${metric(r.score)}</td><td>${r.sync}</td></tr>`
  }).join('')+'</tbody></table>'+'</div><small>括号较昨收 · '+win+'分及较高点均指扩散率变化（百分点） · '+(minute?'共振按同窗变化':'共振按累计资金与强度')+'</small>'
 }
 // Undo the non-uniform viewBox stretch for tick labels only.

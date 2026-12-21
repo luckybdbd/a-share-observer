@@ -78,6 +78,9 @@ assert.equal(maGap(Array(9).fill(10),10),0)
 assert.equal(maGap([8,8,8,8,8,12,12,12,12],12),20)
 assert.equal(maGap([1,2],3),null)
 assert.equal(maGap(Array(9).fill(10),null),null)
+const rankHead=rankHtml.split('<thead>')[1].split('</thead>')[0]
+assert.match(rankHead,/资金净流入·亿.*data-tide-sort="score".*强度.*资金与结构共振/)
+assert.equal((rankHtml.split('<tbody>')[1].split('</tr>')[0].match(/<td[ >]/g)||[]).length,9)
 const stockHeaders=['代码','名称','现价','涨幅','趋势','5-10间距','量比','换手','总市值·亿','流通市值·亿','成交额·亿','主力净额·亿','10日涨幅']
 const stockPanel=rankHtml.split('class="dstock"')[1]
 for(const [i,h] of stockHeaders.entries())assert(stockPanel.includes(h)&&(!i||stockPanel.indexOf(h)>stockPanel.indexOf(stockHeaders[i-1])))
