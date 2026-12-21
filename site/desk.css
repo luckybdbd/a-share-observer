@@ -95,9 +95,12 @@ body.watching{padding:0!important;background:#f0f3f4}
 *{box-sizing:border-box}
 body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;--ink:#12383a;--teal:#007667;--line:#dbe5e6;--soft:#f1f7f6;width:min(97.7%,1780px)}
-#desk .dhead{position:relative;min-height:55px;gap:12px;margin-bottom:3px;border:0;background:var(--ink);box-shadow:0 0 0 100vmax var(--ink);clip-path:inset(0 -100vmax);color:white}
+#desk .dhead{--ink:#102837;position:relative;min-height:55px;gap:12px;margin-bottom:3px;border:0;background:var(--ink);box-shadow:0 0 0 100vmax var(--ink);clip-path:inset(0 -100vmax);color:white}
 #desk .dhead:has(details[open]){clip-path:none;box-shadow:none;z-index:20}
-#desk .wordmark{display:flex;align-items:center;gap:8px;letter-spacing:-.45px;font-size:18px}
+#desk .wordmark{display:flex;align-items:center;gap:9px;letter-spacing:.06em;font-size:19px;font-weight:700;white-space:nowrap}
+#desk .wordmark b{font-weight:700}
+#desk .wordmark span{font-size:13px;border-left:1px solid #566a74;padding-left:14px;color:#e7eff1;font-weight:500}
+@media(max-width:620px){#desk .wordmark{gap:6px}#desk .wordmark span{padding-left:8px;font-size:12px;letter-spacing:0}#desk .wordmark img{width:25px;height:25px}}
 #desk .dmode{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:#ffffff18;padding:4px 9px}
 #desk .dmode:before{content:"";border-radius:100%;width:6px;height:6px;background:#f3bc68}
 #desk .dmode.open:before{background:#59e0b8;box-shadow:0 0 0 3px #54dbb32a}
@@ -150,7 +153,7 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 @media(max-width:1100px){
  #desk .dhead{gap:8px}
  #desk .dlist{overflow-x:auto}
- #desk .wordmark{font-size:16px}
+ #desk .wordmark{font-size:17px}
  #desk .dgrid .ranks td,#desk .dgrid .ranks th{padding:3px 2px}
 }
 @media(max-width:1000px){
