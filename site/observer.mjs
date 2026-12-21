@@ -1,5 +1,5 @@
-import {beijing,compute,live,moneyFrame} from './market.mjs?v=6'
-import {mainChart,aiChart,pairPlot} from './plots.mjs?v=6'
+import {beijing,compute,live,moneyFrame} from './market.mjs?v=7'
+import {mainChart,aiChart,pairPlot} from './plots.mjs?v=7'
 const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}
@@ -30,9 +30,9 @@ let frames={},flows={},times=[],day='',win=15,index=0,timer,request=0,selected='
 const stars=new Set(JSON.parse(store.getItem('desk-stars')||'[]'))
 const alerted=new Map()
 root.className='shell'
-let quotes,stages
+const recorded=new Map(),details=new Map()
 root.innerHTML=`
-<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比和换手取自腾讯。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平家数与主力净流入按新浪有效样本汇总。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。异动阈值在时间轴调整。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比和换手取自腾讯。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平家数与主力净流入按新浪有效样本汇总。趋势显示当日多、空转多、多转空、空四阶段。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。异动阈值在时间轴调整。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
@@ -74,7 +74,8 @@ async function download(){
 function present(state,refresh=false){
  const r=compute(groups,state)
  cache=state;marketData=r.market;marketData.isIntraday=beijing().active&&beijing().day===state.day
- quotes=r.quotes;stages=r.stages
+ recorded.set(state.day+' '+state.time,state)
+ if(recorded.size>245)recorded.delete(recorded.keys().next().value)
  days[state.day]=r.dayEntry
  ;(liveTrend[state.day]??={})[state.time]=r.current
  const local=readMemo(state.day)
@@ -196,25 +197,27 @@ function ratio(value,change,key){
 }
 function tideTable(rows,focus,minute){
  const ordered=sortedTides(rows)
- const head=[['pct','多占比'],['value','扩散率'],['score','强度'],['delta',win+'分'],['drop','较高点'],['label','状态'],['fund','资金·亿'],['sync','结构共振']]
- return '<div class="dlist"><table><thead><tr><th><button data-tide-sort="default" title="恢复退潮优先">分组 · '+rows.filter(r=>r.tide?.flag).length+'退潮</button></th>'+head.map(([k,n])=>sortHeader(k,n)).join('')+'</tr></thead><tbody>'+ordered.map(r=>{
+ const head=[['delta',win+'分Δ'],['drop','较盘中高点'],['label','状态'],['fund','资金净流入·亿'],['sync','资金与结构共振']]
+ const pair=(k,name,y)=>'<th class="ratio-head">'+[[k,name],[y,'较昨日']].map(([key,label])=>'<button data-tide-sort="'+key+'" aria-pressed="'+(tideSort===key)+'">'+label+(tideSort===key?(tideDirection===1?'↑':'↓'):'')+'</button>').join('/')+'</th>'
+ return '<div class="dlist"><table><thead><tr><th><button data-tide-sort="default" title="恢复退潮优先">分组</button></th>'+pair('pct','多占比','bullChange')+pair('value','扩散率','yesterday')+head.map(([k,n])=>sortHeader(k,n)).join('')+'</tr></thead><tbody>'+ordered.map(r=>{
  const v=r.tide
  return `<tr data-id="${r.g.id}" class="${focus===r?'dactive':''}"><td><button data-star="${r.g.id}" aria-label="收藏 ${r.g.name}">${stars.has(r.g.id)?'★':'☆'}</button>${r.g.name}</td>
  ${ratio(r.pct,r.bullChange,'bullChange')}${ratio(v?.value,r.changeYesterday,'yesterday')}
- <td title="分组样本 ${r.n} 只 · 多 ${v?.bull??'—'} · 空转多 ${r.candidates}">${metric(r.score)}</td><td>${metric(v?.delta)}</td>
+ <td>${metric(v?.delta)}</td>
  <td title="${v?.peak?v.peak.k+' 高点 '+v.peak.value.toFixed(1)+'%':'无可比高点'}">${metric(v?.drop)}</td>
  <td class="${v?.flag?'tideWarn':''}">${r.label}</td><td>${metric(r.fund)}</td><td>${r.sync}</td></tr>`
- }).join('')+'</tbody></table>'+(rows.length?'':'取消「只看自选」后点 ☆ 收藏')+'</div><small>括号较昨收 · '+win+'分及较高点均指扩散率变化（百分点） · '+(minute?'资金为同窗增量':'资金为当日累计')+'</small>'
+ }).join('')+'</tbody></table>'+(rows.length?'':'取消「只看自选」后点 ☆ 收藏')+'</div><small>括号较昨收 · '+win+'分及较高点均指扩散率变化（百分点） · '+(minute?'共振按同窗变化':'共振按累计资金与强度')+'</small>'
 }
 function draw(refresh=false){
  const t=times[index];if(!t)return
  slider.value=index
  const live=!select.value
  const latest=live&&marketData.dataDate===day&&cache.time===t
+ const snap=latest?cache:snapshot(day,t)
  const keys=Object.keys(flows).sort(), ft=prior(keys,t,0,3), bt=prior(keys,t,win,3)
  const base=prior(times,t,win)
  const minute=!!(base&&ft&&bt&&flows[ft][0]===flows[bt][0])
- const cumulative=latest&&cache.money?.day===day?moneyFrame(groups,cache)[cache.money.time]?.[1]:flows[ft]?.[1]
+ const cumulative=snap?.money?.day===day?moneyFrame(groups,snap)[snap.money.time]?.[1]:flows[ft]?.[1]
  const dk=times.slice(0,index+1)
  const stamp=t
  const all=marketData.groups.filter(g=>frames[t][g.id]).map(g=>{
@@ -228,15 +231,15 @@ function draw(refresh=false){
  const prev=previousBreadth(g,day)
  const changeYesterday=prev?.n===n&&tidePoint?.reliable?tidePoint.value-prev.value:null
  const bullChange=prev?.n===n&&prev.bull!=null&&tidePoint?.reliable?100*tidePoint.bull/n-prev.bull:null
- const fund=minute?flow:cumulative?.[g.id]?.[0]??null
- const sync=minute?state:fund==null||score==null?'—':!score||!fund?'中性':score>0?(fund>0?'同步增强':'背离'):(fund<0?'同步减弱':'资金回流')
+ const fund=cumulative?.[g.id]?.[0]??null
+ const sync=minute&&flow!=null&&diff!=null?state:fund==null||score==null?'—':!score||!fund?'中性':score>0?(fund>0?'同步增强':'背离'):(fund<0?'同步减弱':'资金回流')
  return {g,series,prev,bullChange,fund,sync,label:tidePoint?.label||'待采集',changeYesterday,tide:tidePoint,pct,n,candidates,score,diff,flow,state,amount:now?.[1]}
  }).sort((a,b)=>(Math.abs(b.diff||0)-Math.abs(a.diff||0))||b.pct-a.pct)
  const rows=all.filter(r=>!$('#dfav').checked||stars.has(r.g.id))
  $('#dtime').textContent=t
  const cn=beijing(),valid=latest
- const cash=valid&&cache.money?.day===day?cache.money:null
- const board=latest?cache.board:null
+ const cash=snap?.money?.day===day?snap.money:null
+ const board=snap?.board??null
  const age=cn.day===day?min(cn.time)-min(t):Infinity
  const warning=live&&(day!==cn.day||cn.active&&age>3||cn.closing&&t<'15:00'||feedMessage.includes('未更新'))
  const coverage=valid?Object.values(cache.stocks).filter(q=>q[1]).length:0
@@ -310,9 +313,10 @@ function draw(refresh=false){
  const same=panel.dataset.group===focus?.g.id
  panel.dataset.group=focus?.g.id||''
  panel.innerHTML=`<div class="dcards">
+ ${boardCards(board,cash)}
  ${card('市场温度',all.length?temp.toFixed(1)+'%':'—','多头占比 · '+all.length+' 组等权')}
  ${card('改善板块',scored.length?scored.filter(r=>r.score>0).length+' / '+scored.length:'—','净转多强度为正')}
- ${boardCards(board,cash)}</div>
+ </div>
  <div class="dgrid"><div class="dbox quadrant"><b>板块轮动</b>　<small>纵轴 · ${matrix?'净转多强度':'多头占比变化（百分点）'}</small>
  <svg viewBox="0 0 510 300" aria-label="板块轮动四象限">
  <path d="M32 150H482 M${split} 15V280" stroke="#b7c3c6" stroke-dasharray="4 4"/>
@@ -328,7 +332,7 @@ function draw(refresh=false){
  ${[mainChart,aiChart].map((chart,i)=>'<div class="dbox key-trend" data-panel="'+(i?'ai':'key')+'">'+chart.keyPlot(days,day,t,liveTrend[day]?.[t]||remote[day]?.trends?.[t])+'</div>').join('')}
  </div>
  <div class="lower">
- <div class="dbox stock-panel">${focus?stocksTable(focus.g,latest):'请选择分组'}</div>
+ <div class="dbox stock-panel">${focus?stocksTable(focus.g,snap):'请选择分组'}</div>
  <div class="dbox timeline"><b>实时事件时间轴</b>　<label>多头阈值 <select id="dlimit">${[1,2,3,5].map(v=>'<option '+(limit===v?'selected':'')+'>'+v+'</option>').join('')}</select> 个百分点</label>
  <div class="devents">${events.reverse().join('')||'暂无满足条件的变化'}</div></div>
 </div>
@@ -340,8 +344,23 @@ function draw(refresh=false){
  for(const [k,v] of kept)if($(k)&&(same||k!=='.dstock'))$(k).scrollTop=v
  if(pathOpen&&$('.pathbox'))$('.pathbox').open=true
 }
-function members(g){
- return stages?.stamp?.slice(0,16)===day+' '+times[index]?Object.entries(stages.groups[g.id]||{}):[]
+function snapshot(date,time){
+ const local=recorded.get(date+' '+time)
+ if(local)return local
+ if(!remote[date]?.details)return null
+ if(!details.has(date)){
+  details.set(date,null)
+  read('archive/detail-'+date).then(data=>{
+   details.set(date,data)
+   if(day===date)draw(true)
+  }).catch(()=>details.delete(date))
+ }
+ const data=details.get(date),saved=data?.snapshots?.[time]
+ if(saved)return {...saved,bars:data.bars,day:date,time}
+ const prices=data?.prices?.[time]
+ if(!prices)return null
+ const stocks=Object.fromEntries(Object.entries(prices).map(([c,p])=>[c,[data.names[c],p,null]]))
+ return {day:date,time,stocks,bars:data.bars,partial:true}
 }
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function boardCards(board,cash){
@@ -355,12 +374,20 @@ function boardCards(board,cash){
  const diff=amt!=null&&yday!=null?amt-yday:null
  return indices+breadth+'<div class="fund-card"><span>大盘资金净流入</span><b>'+metric(cash?.net)+' 亿</b><small>新浪主力 '+(cash?.time||'—')+'</small></div><div class="amount"><span>沪深成交额</span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'
 }
-let stockKey=3,stockDir=-1
-function stocksTable(g,latest){
- const headers=['代码','名称','现价','涨幅','量比','换手','主力净额·亿','10日涨幅','30日涨幅']
- const items=latest?members(g).map(([code,stage])=>[code,...quotes.stocks[code],stage]):[]
+let stockKey=4,stockDir=-1
+function stocksTable(group,snap){
+ const g=groups.find(item=>item.id===group.id)
+ const compatible=snap&&g.codes.every(c=>snap.bars[c])&&frames[times[index]][g.id]?.[5]===g.sig
+ const report=compatible?compute([g],snap):null
+ const headers=['代码','名称','现价','趋势','5-10间距','涨幅','量比','换手','主力净额·亿','10日涨幅','30日涨幅']
+ const items=report?Object.entries(report.stages.groups[g.id]).map(([code,stage])=>{
+  const [name,price,pct,ratio,turn,net,r10,r30,gap]=report.quotes.stocks[code]
+  return [code,name,price,price==null?'—':stage,gap,pct,ratio,turn,net,r10,r30]
+ }):[]
  items.sort((a,b)=>{
-  const x=a[stockKey],y=b[stockKey]
+  const order=['空','多转空','空转多','多']
+  const val=r=>stockKey===3?(r[3]==='—'?null:order.indexOf(r[3])):r[stockKey]
+  const x=val(a),y=val(b)
   if(!Number.isFinite(x)||!Number.isFinite(y))return Number.isFinite(y)-Number.isFinite(x)
   return stockDir*(x-y)||a[0].localeCompare(b[0])
  })
@@ -370,9 +397,9 @@ function stocksTable(g,latest){
   return '<th aria-sort="'+(active?(stockDir===1?'ascending':'descending'):'none')+'"><button data-stock="'+i+'">'+s+(active?(stockDir===1?' ↑':' ↓'):' ↕')+'</button></th>'
  }).join('')
  const rate=v=>v==null?'—':metric(v)+'%'
- const rows=items.map(([code,name,price,pct,ratio,turn,net,r10,r30,stage])=>
-  `<tr><td>${code}</td><td title="${stage}">${esc(name)}</td><td style="color:${color(pct)}">${price?.toFixed(2)??'—'}</td><td>${rate(pct)}</td><td>${ratio?.toFixed(2)??'—'}</td><td>${turn==null?'—':turn.toFixed(2)+'%'}</td><td>${metric(net)}</td><td>${rate(r10)}</td><td>${rate(r30)}</td></tr>`).join('')
- return '<b>'+g.name+' · 成分股</b>　<small>'+(latest?'共 '+items.length+' 只':'历史未存个股明细')+'</small><div class="dstock"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+ const rows=items.map(([code,name,price,stage,gap,pct,ratio,turn,net,r10,r30])=>
+  `<tr><td>${code}</td><td title="${stage}">${esc(name)}</td><td style="color:${color(pct)}">${price?.toFixed(2)??'—'}</td><td class="phase" data-stage="${stage}">${stage}</td><td>${rate(gap)}</td><td>${rate(pct)}</td><td>${ratio?.toFixed(2)??'—'}</td><td>${turn==null?'—':turn.toFixed(2)+'%'}</td><td>${metric(net)}</td><td>${rate(r10)}</td><td>${rate(r30)}</td></tr>`).join('')
+ return '<b>'+g.name+' · 成分股</b>　<small>'+(report?'共 '+items.length+' 只'+(snap.partial?' · 腾讯分时价，未存字段显示 —':''):details.get(day)===null?'正在加载明细…':'历史未存可比个股明细')+'</small><div class="dstock"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
 }
 function migration(g){
  if(!g.paths)return ''

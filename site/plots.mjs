@@ -1,5 +1,5 @@
 import {historyRows} from './history.mjs'
-import {keyNames as keys,aiNames} from './market.mjs?v=6'
+import {keyNames as keys,aiNames} from './market.mjs?v=7'
 const colors=['#d94352','#2477d1','#913dd0','#e58b00','#00a2b4','#685ac8','#32944b','#e45ca3','#404ea4','#8a9718']
 const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—'
 function trendPanel(id,title,keyNames,start){
@@ -105,5 +105,5 @@ export function pairPlot(g,samples,t){
   })
   return '<path fill="none" stroke="'+c+'" stroke-width="2.3" stroke-dasharray="'+dash+'" d="'+path+'"/>'+dots
  }
- return '<b>'+g.name+' · 分时</b>　<span class="pair-a">扩散率 '+fmt(a.at(-1))+'</span>　<span class="pair-b">多占比 '+fmt(b.at(-1))+'</span>　<small>'+t+'</small><svg viewBox="0 0 555 119" preserveAspectRatio="none" aria-label="扩散率和多占比分时走势"><g fill="#607271"><text y="14">'+hi+'%</text><text y="98">'+lo+'%</text><text x="39" y="116">09:15</text><text x="250" y="116">11:30 / 13:00</text><text x="493" y="116">15:00</text></g><path stroke="#dae6e4" stroke-dasharray="4 4" d="M40 9H530M40 94H530M299 9V94"/>'+line(a,'#f2ba00','none')+line(b,'#ed4a98','6 3')+'</svg>'
+ return '<b>'+g.name+' · 分时</b>　<span class="pair-a">扩散率 '+fmt(a.at(-1))+'</span>　<span class="pair-b">多占比 '+fmt(b.at(-1))+'</span>　<small>'+t+'</small><svg viewBox="0 0 555 119" preserveAspectRatio="none" aria-label="扩散率和多占比分时走势"><g fill="#607271"><text y="14">'+hi+'%</text><text y="98">'+lo+'%</text><text x="39" y="116">09:15</text><text x="250" y="116">11:30 / 13:00</text><text x="493" y="116">15:00</text></g><path stroke="#dae6e4" stroke-dasharray="4 4" d="M40 9H530M40 94H530M299 9V94"/>'+line(a,'#009789','none')+line(b,'#dda300','6 3')+'</svg>'
 }

@@ -1,4 +1,4 @@
-import {beijing,stage,compute,live,strength,trailing} from '../site/market.mjs'
+import {beijing,stage,compute,live,strength,trailing,maGap} from '../site/market.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'))
@@ -40,13 +40,20 @@ assert(el('#desk').innerHTML.includes('跳级 × 3'))
 assert(el('#desk').innerHTML.includes('多 ＋ 空转多'))
 function rendered(){
  const s=el('#dmain').innerHTML
- for(const label of ['分组排行榜','重点分组多占比','AI硬件分组多占比','科创综指','沪深成交额','量比','换手','30日涨幅','结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)
+ for(const label of ['分组排行榜','重点分组多占比','AI硬件分组多占比','科创综指','沪深成交额','量比','换手','30日涨幅','资金与结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)
  assert(!s.includes('NaN')&&!s.includes('undefined'))
  assert.equal((s.match(/<tr data-id=/g)||[]).length,groups.length)
 }
 rendered()
-assert(el('#dmain').innerHTML.includes('多占比 ↓'))
-for(const stock of [3,4,5,6,7,8]){
+assert(el('#dmain').innerHTML.includes('多占比↓'))
+for(const item of ['#009789','#dda300','较昨日','较盘中高点','资金净流入·亿','趋势','data-stage='])assert(el('#dmain').innerHTML.includes(item),item)
+assert(el('#dmain').innerHTML.indexOf('沪深成交额')<el('#dmain').innerHTML.indexOf('市场温度'))
+assert(el('#dmain').innerHTML.includes('5-10间距 ↓'))
+assert.equal(maGap(Array(9).fill(10),10),0)
+assert.equal(maGap([8,8,8,8,8,12,12,12,12],12),20)
+assert.equal(maGap([1,2],3),null)
+assert.equal(maGap(Array(9).fill(10),null),null)
+for(const stock of [2,3,4,5,6,7,8,9,10]){
  for(let i=0;i<2;i++){
   el('#desk').onclick({target:{closest:()=>({dataset:{stock:String(stock)}})}})
   rendered()
@@ -70,4 +77,14 @@ el('.dbar select').value=Object.keys(json('feed/days.json')).sort().at(-2)
 await el('.dbar select').onchange()
 assert(el('#dstatus').textContent.includes('历史快照'))
 assert(!el('#dmain').innerHTML.includes('NaN'))
+if(json('feed/days.json')['2026-12-21']&&json('feed/archive/2026-12-21.json').details){
+ el('.dbar select').value='2026-12-21'
+ await el('.dbar select').onchange()
+ el('[type=range]').value=Object.keys(json('feed/archive/2026-12-21.json').frames).sort().indexOf('14:45')
+ el('[type=range]').oninput()
+ await new Promise(r=>setTimeout(r,120))
+ rendered()
+ assert(el('#dmain').innerHTML.includes('腾讯分时价'))
+ assert(el('#dmain').innerHTML.includes('data-stage='))
+}
 console.log('Trading hours, MA phases, data, ranking and replay passed.')

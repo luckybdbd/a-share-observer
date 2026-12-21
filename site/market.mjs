@@ -26,6 +26,11 @@ export function trailing(price,bars,n){
  const prior=bars?.at(-n)
  return price>0&&prior>0?+((price/prior-1)*100).toFixed(2):null
 }
+export function maGap(bars,price){
+ if(!(price>0)||bars?.length<9||!bars?.slice(-9).every(x=>Number.isFinite(x)&&x>0))return null
+ const series=bars.concat(price)
+ return +((mean(series,5)/mean(series,10)-1)*100).toFixed(6)
+}
 export function compute(groups,state){
  const {bars,stocks,day,time}=state
  const paths={},frame={},list=[],quotes={},stages={},previous={}
@@ -36,7 +41,7 @@ export function compute(groups,state){
   const rate=q?.[2]??null
   if(q?.[1])covered++
   paths[c]=[stage(h),q?.[1]?stage(h.concat(price)):stage(h)]
-  quotes[c]=[q?.[0]||c,q?.[1]??null,rate,q?.[3]??null,q?.[4]??null,state.money?.funds[c]??null,trailing(q?.[1],h,10),trailing(q?.[1],h,30)]
+  quotes[c]=[q?.[0]||c,q?.[1]??null,rate,q?.[3]??null,q?.[4]??null,state.money?.funds[c]??null,trailing(q?.[1],h,10),trailing(q?.[1],h,30),maGap(h,q?.[1])]
  }
  for(const g of groups){
   const m={},counts={'多':0,'空转多':0,'多转空':0,'空':0},p={}
@@ -121,7 +126,9 @@ export async function live(seed,clock=beijing(),settle=false){
  const closing=settle&&clock.closing
  if(!clock.active&&!closing)throw Error('休盘暂停')
  const day=clock.day,codes=Object.keys(seed.bars),rows={}
- const indexRows=await batch(benchmarks)
+ const indexRows=await batch(benchmarks).catch(()=>({}))
+ const missing=benchmarks.filter(k=>indexRows[k]?.[4]!==day)
+ if(missing.length)Object.assign(indexRows,await batch(missing).catch(()=>({})))
  const index=indexRows.sh000001
  if(index?.[4]!==day)throw Error('指数未开盘，保留最近快照')
  const time=closing?'15:00':index[5]
@@ -134,7 +141,19 @@ export async function live(seed,clock=beijing(),settle=false){
    const symbols=batches.shift()
    for(let i=0;i<2;i++){
     if(!closing&&!beijing().active)throw Error('休盘暂停')
-    try{const r=await batch(symbols);Object.assign(rows,r);if(Object.keys(r).length>=symbols.length-1)break}catch{}
+    try{
+     const valid=q=>q?.[4]===day&&q[5]>=(closing?'15:00':'09:25')
+     const pending=symbols.filter(k=>!valid(rows[k])||[2,7,8].some(j=>!Number.isFinite(rows[k][j])))
+     if(!pending.length)break
+     const result=await batch(pending)
+     for(const k of pending){
+      const q=result[k]
+      if(!valid(q))continue
+      if(rows[k]?.[5]===q[5])for(const j of [2,7,8])q[j]??=rows[k][j]
+      q[2]??=+((q[1]/q[3]-1)*100).toFixed(2)
+      rows[k]=q
+     }
+    }catch{}
    }
   }
  }))

@@ -41,6 +41,11 @@ async function update(){
  const result=compute(groups,state)
  const file='feed/archive/'+state.day+'.json'
  const archive=fs.existsSync(file)?read(file):{frames:{},flows:{}}
+ const detailFile='feed/archive/detail-'+state.day+'.json'
+ const detail=fs.existsSync(detailFile)?read(detailFile):{bars:state.bars}
+ ;(detail.snapshots??={})[state.time]={stocks:state.stocks,board:state.board,money:state.money}
+ save(detailFile,detail)
+ archive.details=true
  archive.frames[state.time]=result.frame
  ;(archive.trends??={})[state.time]=result.current
  Object.assign(archive.flows,moneyFrame(groups,state))
