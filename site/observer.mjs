@@ -296,7 +296,7 @@ function draw(refresh=false){
  if(min(k)-cooldown.get(key)<10)continue
  cooldown.set(key,min(k))
  const warning=flag&&delta<0
- events.push('<div class="'+(warning?'tideWarn':'')+'" data-id="'+g.id+'">'+k+'　'+g.name+(warning?' · '+label:'')+'　扩散率 '+win+'分 '+metric(delta)+' 个百分点</div>')
+ events.push('<div class="'+(warning?'tideWarn':'')+'" data-id="'+g.id+'">'+k+'　'+g.name+(warning?' · '+label:'')+'　'+win+'分钟<strong style="color:'+color(delta)+'">'+signed(delta)+'%</strong></div>')
  if(refresh&&sound&&live&&marketData.isIntraday&&k===t&&Date.now()-Date.parse(day+'T'+t+':00+08:00')<180000&&!(Date.now()-alerted.get(key)<600000)){
  alerted.set(key,Date.now())
  if(Date.now()-(alerted.get('last')||0)>3000){

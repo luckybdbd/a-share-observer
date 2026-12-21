@@ -55,6 +55,9 @@ assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&ran
 assert(rankHtml.includes('主力净流入'))
 assert(rankHtml.includes('市场温度</span><b style="color:#'))
 if(seed.board?.ths?.mainNet!=null)assert(rankHtml.includes('同花顺沪深'))
+for(const event of rankHtml.split('<div class="devents">')[1].split('</div>').filter(s=>s.includes('data-id='))){
+ assert.match(event.replace(/<[^>]+>/g,''),/15分钟[+-]\d+\.\d{2}%$/)
+}
 function rendered(){
  const s=el('#dmain').innerHTML
  for(const label of ['分组排行榜','重点分组多占比','AI硬件分组多占比','科创综指','沪深成交额','量比','换手','30日涨幅','资金与结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)
