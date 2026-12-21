@@ -233,7 +233,9 @@ function draw(refresh=false){
  const x=v=>32+v*4.5,y=v=>150-Math.max(-120,Math.min(120,v*(matrix?2:6)))
  const split=x(30)
  const focus=rows.find(r=>r.g.id===selected)||(tide&&rows.filter(r=>r.tide).sort((a,b)=>Number(b.tide.flag)-Number(a.tide.flag)||(a.tide.delta??Infinity)-(b.tide.delta??Infinity)||(a.tide.drop??Infinity)-(b.tide.drop??Infinity)||a.tide.value-b.tide.value)[0])||best||leader
- const points=rows.filter(r=>(matrix?r.score:r.diff)!=null).map(r=>{
+ // Paint the selection last so nearby sectors cannot cover it.
+ const points=rows.filter(r=>(matrix?r.score:r.diff)!=null)
+ .sort((a,b)=>Number(a===focus)-Number(b===focus)).map(r=>{
  const v=matrix?r.score:r.diff
  const a=x(r.pct),b=y(v),c=color(r.flow??v)
  const path=times.slice(0,index+1).filter(k=>session(k)===session(t)&&min(t)-min(k)<=30).map(k=>{
@@ -241,7 +243,7 @@ function draw(refresh=false){
  const z=matrix?p?.[3]:p&&q&&p[2]===q[2]?p[0]-q[0]:null
  return z==null?'':x(p[0])+','+y(z)
  }).join(' ')
- return `<g data-id="${r.g.id}"><title>${r.g.name} · ${r.pct}% / ${v}</title><polyline fill="none" stroke="${c}" opacity=".35" stroke-width="2" points="${path}"/><circle cx="${a}" cy="${b}" r="${Math.min(14,5+Math.sqrt(r.amount||0)/5)}" fill="${c}" stroke="white" opacity=".8"/>${r===focus?'<text x="'+(a>340?a-95:a+9)+'" y="'+(b-8)+'">'+r.g.name+'</text>':''}</g>`
+ return `<g data-id="${r.g.id}"${r===focus?' class="rotation-focus"':''}><title>${r.g.name} · ${r.pct}% / ${v}</title><polyline fill="none" stroke="${c}" opacity=".35" stroke-width="2" points="${path}"/><circle cx="${a}" cy="${b}" r="${Math.min(14,5+Math.sqrt(r.amount||0)/5)}" fill="${c}" stroke="white" opacity=".8"/>${r===focus?'<text x="'+(a>340?a-95:a+9)+'" y="'+(b-8)+'">'+r.g.name+'</text>':''}</g>`
  }).join('')
  const events=[]
  const limit=Number(store.getItem('desk-limit')||2)

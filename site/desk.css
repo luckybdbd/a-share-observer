@@ -129,7 +129,11 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk .dres>div>span:nth-child(3),#desk .dres>div>span:nth-child(2){text-align:right}
 #desk .dres>div>span:last-child{text-align:center}
 #desk .ranks button[aria-pressed=true]:not([data-tide-sort]){background:var(--ink)}
-#desk .dfocus{background:var(--soft);color:#15504e;font-weight:600}
+#desk .quadrant{--selected-mark:#f97316;--selected-text:#ba4b00}
+#desk .rotation-focus polyline{stroke:var(--selected-mark);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:1}
+#desk .rotation-focus circle{fill:var(--selected-mark);stroke-width:1.5;opacity:1}
+#desk .rotation-focus text{fill:var(--selected-text);font-weight:700;paint-order:stroke;stroke:white;stroke-width:3;pointer-events:none}
+#desk .dfocus{background:#fff5e9;color:var(--selected-text);font-weight:600}
 #desk .dlist,#desk .devents,#desk .dstock,#desk .dres{overscroll-behavior:contain}
 #desk .dgrid .quadrant svg{max-height:none}
 #desk svg text{font-family:"Segoe UI","Microsoft YaHei",sans-serif}

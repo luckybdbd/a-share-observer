@@ -39,6 +39,14 @@ function rendered(){
  assert.equal((s.match(/<tr data-id=/g)||[]).length,groups.length)
 }
 rendered()
+for(const g of groups.slice(0,2)){
+ el('#desk').onclick({target:{closest:s=>s==='[data-id]'?{dataset:{id:g.id}}:null}})
+ const html=el('#dmain').innerHTML
+ const markers=[...html.matchAll(/<g data-id="([^"]+)"([^>]*)>/g)]
+ assert.deepEqual(markers.filter(m=>m[2].includes('rotation-focus')).map(m=>m[1]),[g.id])
+ assert.equal(markers.at(-1)[1],g.id)
+ assert(html.includes('<div class="dfocus">'+g.name+'　'))
+}
 for(const key of ['yesterday','delta','value']){
  for(const dir of [1,-1]){
   el('#desk').onclick({target:{closest:()=>({dataset:{tideSort:key}})}})
