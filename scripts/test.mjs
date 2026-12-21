@@ -54,7 +54,11 @@ assert(!/data-star=|☆|★|自选/.test(el('#desk').innerHTML+rankHtml))
 assert(rankHtml.includes('download="多空趋势.xlsx"')&&rankHtml.includes('https://luckybdbd.github.io/tide-ashare/'))
 assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&rankHtml.indexOf('下载股池')<rankHtml.indexOf('持仓决策'))
 assert(rankHtml.includes('主力净流入'))
+const currentStages=compute(groups,seed).stages.groups
+const expectedTemp=groups.reduce((sum,g)=>sum+100*Object.values(currentStages[g.id]).filter(v=>v==='多'||v==='空转多').length/g.codes.length,0)/groups.length
 assert(rankHtml.includes('市场温度</span><b style="color:#'))
+assert(rankHtml.includes('>'+expectedTemp.toFixed(1)+'%</b><small>扩散率 · '+groups.length+' 组等权'))
+console.log('Temperature',expectedTemp.toFixed(1),groups.length)
 if(seed.board?.ths?.mainNet!=null)assert(rankHtml.includes('同花顺沪深'))
 for(const event of rankHtml.split('<div class="devents">')[1].split('</div>').filter(s=>s.includes('data-id='))){
  assert.match(event.replace(/<[^>]+>/g,''),/15分钟[+-]\d+\.\d{2}%$/)

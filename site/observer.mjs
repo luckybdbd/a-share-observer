@@ -43,7 +43,7 @@ root.innerHTML=`
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
 <label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
-<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组多头占比的等权均值。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
+<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
 <span id="dnote"></span></div>
@@ -263,7 +263,8 @@ function draw(refresh=false){
  $('#dstatus').className=warning?'warn':''
  $('#dstatus').textContent=live?[day+' '+t,feedMessage||'站点快照',coverage+'/'+Object.keys(cache.bars).length+' 只',day!==cn.day?'非今日数据':cn.active&&age>3?'延迟 '+age+' 分钟':''].filter(Boolean).join(' · '):day+' '+t+' · 历史快照'
  $('#dnote').textContent=all.length+' 组 · 结构 '+(base||'—')+' → '+t+' · 资金 '+(cash?cash.source+' '+cash.time:ft||'未同步')
- const temp=all.reduce((s,r)=>s+r.pct,0)/all.length
+ const validGroups=all.filter(r=>r.tide?.reliable)
+ const temp=validGroups.length?validGroups.reduce((s,r)=>s+r.tide.value,0)/validGroups.length:null
  const scored=all.filter(r=>r.score!=null)
  const max=k=>rows.filter(r=>r[k]!=null).sort((a,b)=>b[k]-a[k])[0]
  const leader=max('pct'),best=max('score')
@@ -313,7 +314,7 @@ function draw(refresh=false){
  panel.dataset.group=focus?.g.id||''
  panel.innerHTML=`<div class="dcards">
  ${boardCards(board,cash)}
- ${card('市场温度',all.length?temp.toFixed(1)+'%':'—','多头占比 · '+all.length+' 组等权',temperatureColor(+temp.toFixed(1)))}
+ ${card('市场温度',temp==null?'—':temp.toFixed(1)+'%','扩散率 · '+validGroups.length+' 组等权',temperatureColor(temp==null?null:+temp.toFixed(1)))}
  ${card('改善板块',scored.length?scored.filter(r=>r.score>0).length+' / '+scored.length:'—','净转多强度为正')}
  </div>
  <div class="dgrid"><div class="dbox quadrant"><b>板块轮动轨迹</b>
