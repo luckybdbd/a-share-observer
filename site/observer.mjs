@@ -283,7 +283,7 @@ function draw(refresh=false){
  const z=matrix?p?.[3]:p&&q&&p[2]===q[2]?p[0]-q[0]:null
  return z==null?'':x(p[0])+','+y(z)
  }).join(' ')
- return `<g data-id="${r.g.id}"${r===focus?' class="rotation-focus"':''}><title>${r.g.name} · ${r.pct}% / ${v}</title><polyline fill="none" stroke="${c}" opacity=".35" stroke-width="2" points="${path}"/><circle cx="${a}" cy="${b}" r="${Math.min(14,5+Math.sqrt(r.amount||0)/5)}" fill="${c}" stroke="white" opacity=".8"/>${r===focus?'<text x="'+(a>340?a-95:a+9)+'" y="'+(b-8)+'">'+r.g.name+'</text>':''}</g>`
+ return `<g data-id="${r.g.id}"${r===focus?' class="rotation-focus"':''}><title>${r.g.name} · 分组多占比${r.pct.toFixed(1)}% / ${v}</title><polyline fill="none" stroke="${c}" opacity=".35" stroke-width="2" points="${path}"/><circle cx="${a}" cy="${b}" r="${Math.min(14,5+Math.sqrt(r.amount||0)/5)}" fill="${c}" stroke="white" opacity=".8"/>${r===focus?'<text x="'+(a>340?a-95:a+9)+'" y="'+(b-8)+'">'+r.g.name+'</text>':''}</g>`
  }).join('')
  const events=[]
  const savedLimit=Number(store.getItem('diffusion-limit'))
@@ -322,7 +322,7 @@ function draw(refresh=false){
  <path d="M32 150H482 M${split} 15V280" stroke="#b7c3c6" stroke-dasharray="4 4"/>
  <g fill="#758386"><text x="35" y="20">低位改善</text><text x="410" y="20">强势扩散</text><text x="35" y="276">低位走弱</text><text x="410" y="276">高位回落</text><text x="8" y="154">0</text><text x="30" y="296">0%</text><text x="155" y="296">30%</text><text x="360" y="296">多头占比 → 100%</text></g>${points}</svg>
  <small>点选查看板块 · 尾迹近 30 分钟 · ${ft?'气泡按成交额缩放，有资金增量时按增量着色':'按纵轴正负着色'} · 超界贴边</small>
- <div class="dfocus">${focus?focus.g.name+'　多头 '+focus.pct+'%　扩散率 '+(focus.tide?.reliable?focus.tide.value.toFixed(1)+'%':'—')+'　强度 '+(focus.score??'—')+'　'+focus.sync:''}</div>
+ <div class="dfocus">${focus?focus.g.name+'　分组多占比'+focus.pct.toFixed(1)+'%　扩散率 '+(focus.tide?.reliable?focus.tide.value.toFixed(1)+'%':'—')+'　强度 '+(focus.score??'—')+'　'+focus.sync:''}</div>
  </div>
  <div class="dbox ranks"><div class="rank-tools"><b>分组排行榜</b>${[5,15,30].map(w=>'<button data-win="'+w+'" aria-pressed="'+(win===w)+'">'+w+' 分</button>').join('')}
  <a href="https://luckybdbd.github.io/ma-cycle3-backtest/downloads/多空趋势.xlsx" download="多空趋势.xlsx" title="下载多空趋势 Excel">下载股池</a>
