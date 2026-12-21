@@ -341,13 +341,15 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk .dcards>div>span>small:last-child{display:inline;margin-left:5px;font-size:10px;color:#607574}
 #desk .breadth>span{margin-bottom:6px}
 #desk .breadth .rail{margin-top:9px}
-#desk .rank-tools{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#desk .rank-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;white-space:nowrap}
 #desk .rank-tools b{margin-right:5px}
 #desk .rank-tools a{font-size:12px;font-weight:600;color:#006f67;background:#eaf6f4;border:1px solid #c4e3dd;border-radius:6px;padding:3px 9px;text-decoration:none}
 #desk .rank-tools a:first-of-type{margin-left:7px}
 #desk .rank-tools a:hover,#desk .rank-tools a:focus-visible{color:white;background:#006f67}
 @media(max-width:520px){
  #desk .rank-tools{gap:2px;flex-wrap:wrap}
+ #desk .ranks{display:flex;flex-direction:column}
+ #desk .ranks .dlist{height:auto;flex:1;min-height:0}
  #desk .rank-tools b{font-size:13px;margin-right:0}
  #desk .rank-tools>button,#desk .rank-tools a{font-size:11px;padding:4px}
  #desk .rank-tools a:first-of-type{margin-left:2px}

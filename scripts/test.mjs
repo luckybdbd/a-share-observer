@@ -51,6 +51,8 @@ assert.equal(el('#dmain').innerHTML.split('点击分组名称隐藏 / 显示').l
 const options=el('#dmain').innerHTML.match(/扩散率 <select id="dlimit">(.*?)<\/select>/)[1]
 assert.deepEqual([...options.matchAll(/>(\d+)</g)].map(m=>+m[1]),[5,10,15,20,30])
 assert(options.includes('selected>5<'))
+assert(el('#desk').innerHTML.includes('侦察 A股爆破实验室'))
+assert(el('#dmain').innerHTML.includes('https://luckybdbd.github.io/ma-cycle3-backtest/'))
 const rankHtml=el('#dmain').innerHTML
 assert(!rankHtml.includes('展开个股阶段迁移统计'))
 assert(!/data-star=|☆|★|自选/.test(el('#desk').innerHTML+rankHtml))

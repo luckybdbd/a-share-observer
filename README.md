@@ -1,4 +1,4 @@
-# A-Share-Observer
+# 侦察 A股爆破实验室 · A-Share-Observer
 
 [打开 A 股盘中观察站](https://luckybdbd.github.io/a-share-observer/)
 
