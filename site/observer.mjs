@@ -359,8 +359,8 @@ function snapshot(date,time){
  if(saved)return {...saved,bars:data.bars,day:date,time}
  const prices=data?.prices?.[time]
  if(!prices)return null
- const stocks=Object.fromEntries(Object.entries(prices).map(([c,p])=>[c,[data.names[c],p,null]]))
- return {day:date,time,stocks,bars:data.bars,partial:true}
+ const stocks=Object.fromEntries(Object.entries(prices).map(([c,p])=>[c,[data.names[c],p,data.prev?.[c]>0?+((p/data.prev[c]-1)*100).toFixed(2):null]]))
+ return {day:date,time,stocks,board:data.boards?.[time],bars:data.bars,partial:true}
 }
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function boardCards(board,cash){
