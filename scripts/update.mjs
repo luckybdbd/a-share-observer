@@ -7,7 +7,7 @@ const clock=beijing()
 async function funds(){
  const seen=new Map()
  for(let page=1;page<=9;page++){
-  if(!beijing().active)throw Error('休盘')
+  if(!clock.closing&&!beijing().active)throw Error('休盘')
   const res=await fetch('https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_ssggzj?page='+page+'&num=1000&sort=r0_net&asc=0',{
    headers:{Referer:'https://vip.stock.finance.sina.com.cn/moneyflow/','User-Agent':'Mozilla/5.0'},
    signal:AbortSignal.timeout(8000)})
@@ -32,11 +32,12 @@ async function funds(){
  return {day:clock.day,time:clock.time,net:+net.toFixed(2),source:'新浪',market,funds}
 }
 async function update(){
- if(!clock.active)return
- const state=await live(seed,clock)
+ if(!clock.active&&!clock.closing)return
+ if(clock.closing&&seed.day===clock.day&&seed.time==='15:00')return
+ const state=await live(seed,clock,clock.closing)
  if(state.day+' '+state.time<=seed.day+' '+seed.time)return
  try{state.money=await funds()}catch(err){console.warn('资金快照未更新',err.message)}
- if(!beijing().active)return
+ if(!clock.closing&&!beijing().active)return
  const result=compute(groups,state)
  const file='feed/archive/'+state.day+'.json'
  const archive=fs.existsSync(file)?read(file):{frames:{},flows:{}}
@@ -46,7 +47,12 @@ async function update(){
  save(file,archive);save('feed/days.json',days);save('feed/state.json',state)
  console.log('Snapshot',state.day,state.time,result.covered)
 }
-if(process.argv.includes('--update'))await update()
+if(process.argv.includes('--update')){
+ try{await update()}catch(e){
+   if(!e.message.includes('指数未开盘'))throw e
+   console.log(e.message)
+ }
+}
 const state=read('feed/state.json')
 const report=compute(groups,state)
 if(report.covered<0.95*Object.keys(state.bars).length)throw Error('Invalid quote bundle')

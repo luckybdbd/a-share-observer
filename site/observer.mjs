@@ -101,14 +101,15 @@ async function load(){
 async function poll(force=false){
  const cn=beijing()
  paintClock()
- if(fetching||select.value||!cn.active||(!force&&(!auto||document.hidden||Date.now()-lastPull<59500||Date.now()<retryAt)))return
+ const closing=force&&cn.closing
+ if(fetching||select.value||(!cn.active&&!closing)||(!force&&(!auto||document.hidden||Date.now()-lastPull<59500||Date.now()<retryAt)))return
  fetching=true;lastPull=Date.now();paintClock()
  try{
   if(!cloud||Date.now()-remoteAt>900000)await download().catch(()=>{})
   if(!cloud)throw Error('未取得基准快照')
   const base=cache&&cache.day>cloud.day?cache:cloud
-  const state=await live(base)
-  if(!beijing().active||select.value||(!auto&&!force))return
+  const state=await live(base,cn,closing)
+  if((!closing&&!beijing().active)||select.value||(!auto&&!force))return
   if(cache&&state.day+' '+state.time<cache.day+' '+cache.time)throw Error('行情时间回退')
   feedMessage='腾讯直连'
   retryAt=0
@@ -217,7 +218,7 @@ function draw(refresh=false){
  const cash=valid&&cache.money?.day===day?cache.money:null
  const market=cash?.market,total=cash?.net
  const age=cn.day===day?min(cn.time)-min(t):Infinity
- const warning=live&&(day!==cn.day||cn.active&&age>3||feedMessage.includes('未更新'))
+ const warning=live&&(day!==cn.day||cn.active&&age>3||cn.closing&&t<'15:00'||feedMessage.includes('未更新'))
  const coverage=valid?Object.values(cache.stocks).filter(q=>q[1]).length:0
  $('#dstatus').className=warning?'warn':''
  $('#dstatus').textContent=live?[day+' '+t,feedMessage||'站点快照',coverage+'/'+Object.keys(cache.bars).length+' 只',day!==cn.day?'非今日数据':cn.active&&age>3?'延迟 '+age+' 分钟':''].filter(Boolean).join(' · '):day+' '+t+' · 历史快照'
@@ -372,7 +373,7 @@ root.onclick=e=>{
   pause();request++;select.value=''
   if(!cache){boot();return}
   present(cache);paintClock()
-  if(beijing().active)poll(true)
+  if(beijing().active||beijing().closing)poll(true)
   else $('#dstatus').textContent=day+' '+times[index]+' · 休盘保留最近快照'
   return
  }

@@ -3,7 +3,7 @@ export function beijing(now=Date.now()){
  const cn=new Date(now+28800000),stamp=cn.toISOString(),day=stamp.slice(0,10),time=stamp.slice(11,16)
  const weekday=cn.getUTCDay()%6!==0
  const active=weekday&&((time>='09:30'&&time<'11:30')||(time>='13:00'&&time<'15:00'))
- return {day,time,active,label:active?'交易时段':weekday&&time>='11:30'&&time<'13:00'?'午间休盘':weekday&&time<'09:30'?'盘前':'休市'}
+ return {day,time,active,closing:weekday&&time>='15:03',label:active?'交易时段':weekday&&time>='11:30'&&time<'13:00'?'午间休盘':weekday&&time<'09:30'?'盘前':'休市'}
 }
 const sym=c=>(c.startsWith('92')?'bj':c.startsWith('6')?'sh':'sz')+c
 const mean=(arr,n)=>arr.slice(-n).reduce((a,b)=>a+b,0)/n
@@ -68,27 +68,29 @@ async function batch(symbols){
  }
  return rows
 }
-export async function live(seed,clock=beijing()){
- if(!clock.active)throw Error('休盘暂停')
+export async function live(seed,clock=beijing(),settle=false){
+ const closing=settle&&clock.closing
+ if(!clock.active&&!closing)throw Error('休盘暂停')
  const day=clock.day,codes=Object.keys(seed.bars),rows={}
  const index=(await batch(['sh000001'])).sh000001
  if(index?.[4]!==day)throw Error('指数未开盘，保留最近快照')
- const time=index[5]
- if(time<'09:30'||time>='15:00'||(time>='11:30'&&time<'13:00')||Math.abs(Date.parse(day+'T'+clock.time+'Z')-Date.parse(day+'T'+time+'Z'))>180000)throw Error('指数时间异常')
+ const time=closing?'15:00':index[5]
+ if(closing&&index[5]<'15:00')throw Error('指数尚未收盘')
+ if(!closing&&(time<'09:30'||time>='15:00'||(time>='11:30'&&time<'13:00')||Math.abs(Date.parse(day+'T'+clock.time+'Z')-Date.parse(day+'T'+time+'Z'))>180000))throw Error('指数时间异常')
  const batches=[]
  for(let i=0;i<codes.length;i+=65)batches.push(codes.slice(i,i+65).map(sym))
  await Promise.all(Array.from({length:4},async()=>{
   while(batches.length){
    const symbols=batches.shift()
    for(let i=0;i<2;i++){
-    if(!beijing().active)throw Error('休盘暂停')
+    if(!closing&&!beijing().active)throw Error('休盘暂停')
     try{const r=await batch(symbols);Object.assign(rows,r);if(Object.keys(r).length>=symbols.length-1)break}catch{}
    }
   }
  }))
  let base=seed.base
  if(seed.day!==day){
-  if(!beijing().active)throw Error('休盘暂停')
+  if(!closing&&!beijing().active)throw Error('休盘暂停')
   const dates=await sessions()
   base=dates.filter(d=>d<day).at(-1)
   if(!base||dates.filter(d=>d>seed.base&&d<=base).length!==1||base!==seed.day)throw Error('缺少连续交易日，等待补线')
@@ -97,7 +99,7 @@ export async function live(seed,clock=beijing()){
  let fresh=0
  for(const code of codes){
   const q=rows[sym(code)]
-  const ok=q&&q[4]===day&&q[5]>='09:25'
+  const ok=q&&q[4]===day&&q[5]>=(closing?'15:00':'09:25')
   let h=seed.bars[code]
   if(base!==seed.base){
    const close=ok?q[3]:seed.stocks[code]?.[1]
@@ -110,6 +112,7 @@ export async function live(seed,clock=beijing()){
   }else stocks[code]=[q?.[0]||seed.stocks[code]?.[0]||code,null,null]
   bars[code]=h
  }
+ if(closing&&Object.values(rows).some(q=>q[4]===day&&q[5]>='09:30'&&q[5]<'15:00'))throw Error('部分个股尚未收盘')
  if(fresh<codes.length*.95)throw Error('行情覆盖不足，保留上次快照')
  return {day,time,base,bars,stocks,volumes,money:seed.day===day?seed.money:null}
 }
