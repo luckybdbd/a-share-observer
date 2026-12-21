@@ -70,7 +70,13 @@ assert.equal(maGap(Array(9).fill(10),10),0)
 assert.equal(maGap([8,8,8,8,8,12,12,12,12],12),20)
 assert.equal(maGap([1,2],3),null)
 assert.equal(maGap(Array(9).fill(10),null),null)
-for(const stock of [2,3,4,5,6,7,8,9,10]){
+const stockHeaders=['换手','总市值·亿','流通市值·亿','成交额·亿','主力净额·亿','10日涨幅']
+const stockPanel=rankHtml.split('class="dstock"')[1]
+for(const [i,h] of stockHeaders.entries())assert(stockPanel.includes(h)&&(!i||stockPanel.indexOf(h)>stockPanel.indexOf(stockHeaders[i-1])))
+const sample=Object.keys(seed.stocks)[0]
+const testQuote=compute(groups,seed).quotes.stocks[sample]
+assert.deepEqual(testQuote.slice(9),[seed.stocks[sample][5]??null,seed.stocks[sample][6]??null,seed.volumes[sample]??null])
+for(const stock of [2,3,4,5,6,7,8,9,10,11,12,13]){
  for(let i=0;i<2;i++){
   el('#desk').onclick({target:{closest:()=>({dataset:{stock:String(stock)}})}})
   rendered()

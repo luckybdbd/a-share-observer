@@ -43,7 +43,7 @@ async function update(){
  const archive=fs.existsSync(file)?read(file):{frames:{},flows:{}}
  const detailFile='feed/archive/detail-'+state.day+'.json'
  const detail=fs.existsSync(detailFile)?read(detailFile):{bars:state.bars}
- ;(detail.snapshots??={})[state.time]={stocks:state.stocks,board:state.board,money:state.money}
+ ;(detail.snapshots??={})[state.time]={stocks:state.stocks,volumes:state.volumes,board:state.board,money:state.money}
  save(detailFile,detail)
  archive.details=true
  archive.frames[state.time]=result.frame

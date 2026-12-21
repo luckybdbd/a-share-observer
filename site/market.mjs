@@ -41,7 +41,7 @@ export function compute(groups,state){
   const rate=q?.[2]??null
   if(q?.[1])covered++
   paths[c]=[stage(h),q?.[1]?stage(h.concat(price)):stage(h)]
-  quotes[c]=[q?.[0]||c,q?.[1]??null,rate,q?.[3]??null,q?.[4]??null,state.money?.funds[c]??null,trailing(q?.[1],h,10),trailing(q?.[1],h,30),maGap(h,q?.[1])]
+  quotes[c]=[q?.[0]||c,q?.[1]??null,rate,q?.[3]??null,q?.[4]??null,state.money?.funds[c]??null,trailing(q?.[1],h,10),trailing(q?.[1],h,30),maGap(h,q?.[1]),q?.[5]??null,q?.[6]??null,state.volumes?.[c]??null]
  }
  for(const g of groups){
   const m={},counts={'多':0,'空转多':0,'多转空':0,'空':0},p={}
@@ -87,7 +87,7 @@ export async function batch(symbols){
  for(const m of str.matchAll(/v_((?:sz|sh|bj)\d{6})="([^"]+)"/g)){
   const a=m[2].split('~'),date=a[30]||''
   if(!/^\d{14}$/.test(date)||!(+a[3]>0&&+a[4]>0))continue
-  rows[m[1]]=[a[1],+a[3],a[32]?+a[32]:null,+a[4],date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8),date.slice(8,10)+':'+date.slice(10,12),a[37]?+a[37]/10000:null,a[49]?+a[49]:null,a[38]?+a[38]:null,a[31]?+a[31]:null]
+  rows[m[1]]=[a[1],+a[3],a[32]?+a[32]:null,+a[4],date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8),date.slice(8,10)+':'+date.slice(10,12),a[37]?+a[37]/10000:null,a[49]?+a[49]:null,a[38]?+a[38]:null,a[31]?+a[31]:null,+a[45]>0?+a[45]:null,+a[44]>0?+a[44]:null]
  }
  return rows
 }
@@ -180,13 +180,13 @@ export async function live(seed,clock=beijing(),settle=false){
     if(!closing&&!beijing().active)throw Error('休盘暂停')
     try{
      const valid=q=>q?.[4]===day&&q[5]>=(closing?'15:00':'09:25')
-     const pending=symbols.filter(k=>!valid(rows[k])||[2,7,8].some(j=>!Number.isFinite(rows[k][j])))
+     const pending=symbols.filter(k=>!valid(rows[k])||[2,6,7,8,10,11].some(j=>!Number.isFinite(rows[k][j])))
      if(!pending.length)break
      const result=await batch(pending)
      for(const k of pending){
       const q=result[k]
       if(!valid(q))continue
-      if(rows[k]?.[5]===q[5])for(const j of [2,7,8])q[j]??=rows[k][j]
+      if(rows[k]?.[5]===q[5])for(const j of [2,6,7,8,10,11])q[j]??=rows[k][j]
       q[2]??=+((q[1]/q[3]-1)*100).toFixed(2)
       rows[k]=q
      }
@@ -213,8 +213,8 @@ export async function live(seed,clock=beijing(),settle=false){
   }
   if(ok){
    fresh++
-   stocks[code]=[q[0],q[1],q[2],q[7],q[8]]
-   volumes[code]=q[6]||0
+   stocks[code]=[q[0],q[1],q[2],q[7],q[8],q[10],q[11]]
+   volumes[code]=q[6]??null
   }else stocks[code]=[q?.[0]||seed.stocks[code]?.[0]||code,null,null]
   bars[code]=h
  }
