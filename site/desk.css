@@ -62,7 +62,7 @@ body.watching{padding:0!important;background:#f0f3f4}
 #desk .dres,#desk .devents,#desk .dstock{overflow:auto;height:calc(100% - 26px);margin:3px 0;scrollbar-width:thin}
 #desk .dres>div,#desk .dstock>div,#desk .devents>div{display:grid;align-items:center;grid-template-columns:1.4fr 1.3fr 1fr 1fr;gap:6px;border-bottom:1px solid #edf1f2;padding:4px 6px}
 #desk .dres>div:hover,#desk .devents>div:hover,#desk .dstock>div:hover{background:#f1f6f4}
-#desk .devents>div{display:block}
+#desk .devents>div{display:block;font-size:12px;line-height:16px;padding:2px 6px}
 #desk .dstock>div{grid-template-columns:1fr 1.5fr 1fr 1fr 1fr}
 #desk .dstock span:nth-last-child(-n+2){text-align:right}
 #desk .detailrow svg{margin:3px auto;height:calc(100% - 21px)}
