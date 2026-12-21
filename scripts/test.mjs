@@ -50,6 +50,7 @@ assert.deepEqual([...options.matchAll(/>(\d+)</g)].map(m=>+m[1]),[5,10,15,20,30]
 assert(options.includes('selected>5<'))
 const rankHtml=el('#dmain').innerHTML
 assert(!rankHtml.includes('展开个股阶段迁移统计'))
+assert(!/data-star=|☆|★|自选/.test(el('#desk').innerHTML+rankHtml))
 assert(rankHtml.includes('download="多空趋势.xlsx"')&&rankHtml.includes('https://luckybdbd.github.io/tide-ashare/'))
 assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&rankHtml.indexOf('下载股池')<rankHtml.indexOf('持仓决策'))
 assert(rankHtml.includes('主力净流入'))

@@ -34,7 +34,6 @@ const liveTrend={}
 const limits=[5,10,15,20,30]
 let tideLimit=Number(store.getItem('desk-tide-limit'))||10
 let frames={},flows={},times=[],day='',win=15,index=0,timer,request=0,selected='',sound=false,ctx
-const stars=new Set(JSON.parse(store.getItem('desk-stars')||'[]'))
 const alerted=new Map()
 root.className='shell'
 const recorded=new Map(),details=new Map()
@@ -44,7 +43,7 @@ root.innerHTML=`
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
 <label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
-<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组多头占比的等权均值。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。自选和个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
+<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组多头占比的等权均值。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
 <span id="dnote"></span></div>
@@ -208,7 +207,7 @@ function tideTable(rows,focus,minute){
  const pair=(k,name,y)=>'<th class="ratio-head">'+[[k,name],[y,'较昨日']].map(([key,label])=>'<button data-tide-sort="'+key+'" aria-pressed="'+(tideSort===key)+'">'+label+(tideSort===key?(tideDirection===1?'↑':'↓'):'')+'</button>').join('/')+'</th>'
  return '<div class="dlist"><table><thead><tr><th><button data-tide-sort="default" title="恢复退潮优先">分组</button></th>'+pair('pct','多占比','bullChange')+pair('value','扩散率','yesterday')+head.map(([k,n])=>sortHeader(k,n)).join('')+'</tr></thead><tbody>'+ordered.map(r=>{
  const v=r.tide
- return `<tr data-id="${r.g.id}" class="${focus===r?'dactive':''}"><td><button data-star="${r.g.id}" aria-label="收藏 ${r.g.name}">${stars.has(r.g.id)?'★':'☆'}</button>${r.g.name}</td>
+ return `<tr data-id="${r.g.id}" class="${focus===r?'dactive':''}"><td>${r.g.name}</td>
  ${ratio(r.pct,r.bullChange,'bullChange')}${ratio(v?.value,r.changeYesterday,'yesterday')}
  <td>${metric(v?.delta)}</td>
  <td title="${v?.peak?v.peak.k+' 高点 '+v.peak.value.toFixed(1)+'%':'无可比高点'}">${metric(v?.drop)}</td>
@@ -424,7 +423,6 @@ root.onclick=e=>{
   draw();$('.dstock').scrollTop=0;return
  }
  if(mainChart.trendClick(b)||aiChart.trendClick(b)){draw();return}
- if(b?.dataset.star){const k=b.dataset.star;stars.has(k)?stars.delete(k):stars.add(k);store.setItem('desk-stars',JSON.stringify([...stars]));draw();return}
  if(b?.dataset.win){win=+b.dataset.win;draw();$('.dlist').scrollTop=0;return}
  if(b?.id==='dmonitor'){auto=!auto;paintClock();if(auto)poll(true);return}
  if(b?.id==='refresh'){
