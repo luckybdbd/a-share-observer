@@ -1,5 +1,5 @@
-import {beijing,compute,live,moneyFrame} from './market.mjs?v=13'
-import {mainChart,aiChart,pairPlot} from './plots.mjs?v=13'
+import {beijing,stage as trendStage,compute,live,moneyFrame} from './market.mjs?v=15'
+import {mainChart,aiChart,pairPlot} from './plots.mjs?v=15'
 const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}
@@ -24,7 +24,7 @@ function temperatureColor(n){
  const scale=n<50?['#288267','#087754','#00563a']:['#c15348','#c3312f','#981b25']
  return scale[level>=25?2:level>=15?1:0]
 }
-const metric=n=>'<strong style="color:'+color(n)+'">'+signed(n)+'</strong>'
+const metric=(n,unit='')=>'<strong style="color:'+color(n)+'">'+signed(n)+(n==null?'':unit)+'</strong>'
 const read=async path=>{
  const res=await fetch('data/'+path+'.json',{cache:'no-store',signal:AbortSignal.timeout(12000)})
  if(!res.ok) throw Error(path)
@@ -39,7 +39,7 @@ const alerted=new Map()
 root.className='shell'
 const recorded=new Map(),details=new Map()
 root.innerHTML=`
-<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势显示当日多、空转多、多转空、空四阶段。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
@@ -377,21 +377,22 @@ function boardCards(board,cash){
  const breadth=n?'<div class="breadth"><span>涨跌平<small>' +source+'</small></span><div><span>跌 '+down+'</span><span>平 '+flat+'</span><span>涨 '+up+'</span></div><div class="rail"><i style="flex:'+down+'"></i><i style="flex:'+flat+'"></i><i style="flex:'+up+'"></i></div></div>':'<div class="breadth">涨跌平　—</div>'
  const amt=ths?.amount??board?.amount,yday=ths?.yesterday??board?.yesterday
  const diff=amt!=null&&yday!=null?amt-yday:null
- return indices+'<div class="fund-card"><span>主力净流入</span><b>'+metric(flow?.net)+' 亿</b><small>'+flowLabel+' '+(flow?.time||'—')+'</small></div><div class="amount"><span>沪深成交额<small>'+(ths?'同花顺':amt!=null?'腾讯':'')+'</small></span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
+ return indices+'<div class="fund-card"><span>主力净流入</span><b>'+metric(flow?.net,' 亿')+'</b><small>'+flowLabel+' '+(flow?.time||'—')+'</small></div><div class="amount"><span>沪深成交额<small>'+(ths?'同花顺':amt!=null?'腾讯':'')+'</small></span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
 }
-let stockKey=4,stockDir=-1
+let stockKey=5,stockDir=-1
 function stocksTable(group,snap){
  const g=groups.find(item=>item.id===group.id)
  const compatible=snap&&g.codes.every(c=>snap.bars[c])&&frames[times[index]][g.id]?.[5]===g.sig
  const report=compatible?compute([g],snap):null
- const headers=['代码','名称','现价','趋势','5-10间距','涨幅','量比','换手','总市值·亿','流通市值·亿','成交额·亿','主力净额·亿','10日涨幅','30日涨幅']
- const items=report?Object.entries(report.stages.groups[g.id]).map(([code,stage])=>{
+ const headers=['代码','名称','现价','涨幅','趋势','5-10间距','量比','换手','总市值·亿','流通市值·亿','成交额·亿','主力净额·亿','10日涨幅','30日涨幅']
+ const items=report?g.codes.map(code=>{
   const [name,price,pct,ratio,turn,net,r10,r30,gap,totalCap,floatCap,amount]=report.quotes.stocks[code]
-  return [code,name,price,price==null?'—':stage,gap,pct,ratio,turn,totalCap,floatCap,amount,net,r10,r30]
+  const stage=price==null?'—':trendStage(snap.bars[code].concat(price),true)
+  return [code,name,price,pct,stage,gap,ratio,turn,totalCap,floatCap,amount,net,r10,r30]
  }):[]
  items.sort((a,b)=>{
-  const order=['空','多转空','空转多','多']
-  const val=r=>stockKey===3?(r[3]==='—'?null:order.indexOf(r[3])):r[stockKey]
+  const order=['空','多转空3','多转空2','多转空1','空转多1','空转多2','空转多3','多']
+  const val=r=>stockKey===4?(r[4]==='—'?null:order.indexOf(r[4])):r[stockKey]
   const x=val(a),y=val(b)
   if(!Number.isFinite(x)||!Number.isFinite(y))return Number.isFinite(y)-Number.isFinite(x)
   return stockDir*(x-y)||a[0].localeCompare(b[0])
@@ -401,10 +402,10 @@ function stocksTable(group,snap){
   const active=i===stockKey
   return '<th aria-sort="'+(active?(stockDir===1?'ascending':'descending'):'none')+'"><button data-stock="'+i+'">'+s+(active?(stockDir===1?' ↑':' ↓'):' ↕')+'</button></th>'
  }).join('')
- const rate=v=>v==null?'—':metric(v)+'%'
+ const rate=v=>v==null?'—':metric(v,'%')
  const yi=v=>Number.isFinite(v)?v.toFixed(2):'—'
- const rows=items.map(([code,name,price,stage,gap,pct,ratio,turn,totalCap,floatCap,amount,net,r10,r30])=>
-  `<tr><td>${code}</td><td title="${stage}">${esc(name)}</td><td style="color:${color(pct)}">${price?.toFixed(2)??'—'}</td><td class="phase" data-stage="${stage}">${stage}</td><td>${rate(gap)}</td><td>${rate(pct)}</td><td>${ratio?.toFixed(2)??'—'}</td><td>${turn==null?'—':turn.toFixed(2)+'%'}</td><td>${yi(totalCap)}</td><td>${yi(floatCap)}</td><td>${yi(amount)}</td><td>${metric(net)}</td><td>${rate(r10)}</td><td>${rate(r30)}</td></tr>`).join('')
+ const rows=items.map(([code,name,price,pct,stage,gap,ratio,turn,totalCap,floatCap,amount,net,r10,r30])=>
+  `<tr><td>${code}</td><td title="${stage}">${esc(name)}</td><td style="color:${color(pct)}">${price?.toFixed(2)??'—'}</td><td>${rate(pct)}</td><td class="phase" data-stage="${stage}">${stage}</td><td>${rate(gap)}</td><td>${ratio?.toFixed(2)??'—'}</td><td>${turn==null?'—':turn.toFixed(2)+'%'}</td><td>${yi(totalCap)}</td><td>${yi(floatCap)}</td><td>${yi(amount)}</td><td>${metric(net)}</td><td>${rate(r10)}</td><td>${rate(r30)}</td></tr>`).join('')
  return '<b>'+g.name+' · 成分股</b>　<small>'+(report?'共 '+items.length+' 只'+(snap.partial?' · 腾讯分时价，未存字段显示 —':''):details.get(day)===null?'正在加载明细…':'历史未存可比个股明细')+'</small><div class="dstock"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
 }
 root.onclick=e=>{

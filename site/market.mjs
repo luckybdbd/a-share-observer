@@ -7,11 +7,16 @@ export function beijing(now=Date.now()){
 }
 const sym=c=>(c.startsWith('92')?'bj':c.startsWith('6')?'sh':'sz')+c
 const mean=(arr,n)=>arr.slice(-n).reduce((a,b)=>a+b,0)/n
-export function stage(history){
+export function stage(history,detailed=false){
  if(history.length<11||!history.slice(-11).every(v=>Number.isFinite(v)&&v>0))throw Error('日线不足')
  const p=history.at(-1),up=p>history.at(-6),long=p>history.at(-11)
  const above=mean(history,5)-mean(history,10)>1e-8
- return up?(long&&above?'多':'空转多'):(!above&&!long?'空':'多转空')
+ if(up&&long&&above)return '多'
+ if(!up&&!long&&!above)return '空'
+ const base=up?'空转多':'多转空'
+ if(!detailed)return base
+ // Same transition numbering as the MA5/MA10 workbook.
+ return base+(above===up?2:long===up?3:1)
 }
 export const keyNames=["AI硬件", "AI应用", "网络安全", "机器人", "商业航天", "互金证券", "药", "固态储能", "电", "算力"]
 export const aiNames=["PCB", "CPO", "光上游", "半导体芯片", "半导体设备", "半导体上游", "MLCC", "存储"]

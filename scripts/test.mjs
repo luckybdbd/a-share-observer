@@ -73,9 +73,20 @@ assert.equal(maGap(Array(9).fill(10),10),0)
 assert.equal(maGap([8,8,8,8,8,12,12,12,12],12),20)
 assert.equal(maGap([1,2],3),null)
 assert.equal(maGap(Array(9).fill(10),null),null)
-const stockHeaders=['换手','总市值·亿','流通市值·亿','成交额·亿','主力净额·亿','10日涨幅']
+const stockHeaders=['代码','名称','现价','涨幅','趋势','5-10间距','量比','换手','总市值·亿','流通市值·亿','成交额·亿','主力净额·亿','10日涨幅']
 const stockPanel=rankHtml.split('class="dstock"')[1]
 for(const [i,h] of stockHeaders.entries())assert(stockPanel.includes(h)&&(!i||stockPanel.indexOf(h)>stockPanel.indexOf(stockHeaders[i-1])))
+for(const [up,long,above,label] of [
+ [1,0,0,'空转多1'],[1,0,1,'空转多2'],[1,1,0,'空转多3'],
+ [0,1,1,'多转空1'],[0,1,0,'多转空2'],[0,0,1,'多转空3']
+]){
+ const a=above?8:12,b=above?12:8
+ const series=[long?9:11,a,a,a,a,up?9:11,b,b,b,b,10]
+ assert.equal(stage(series,true),label)
+ assert.equal(stage(series),label.slice(0,-1))
+}
+assert(!stockPanel.includes('</strong>%'))
+assert(!rankHtml.includes('</strong> 亿'))
 const sample=Object.keys(seed.stocks)[0]
 const testQuote=compute(groups,seed).quotes.stocks[sample]
 assert.deepEqual(testQuote.slice(9),[seed.stocks[sample][5]??null,seed.stocks[sample][6]??null,seed.volumes[sample]??null])
