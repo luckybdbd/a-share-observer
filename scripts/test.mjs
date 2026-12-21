@@ -38,8 +38,8 @@ await import('../site/observer.mjs')
 await new Promise(r=>setTimeout(r,40))
 assert(el('#desk').innerHTML.includes('跳级 × 3'))
 assert(el('#desk').innerHTML.includes('多 ＋ 空转多'))
-const ticks=['1A0001','399001'].map(code=>({5:code,updateTime:'2026-12-21 15:00',19:3e8,37:2000,38:1100,39:800,223:2e8,224:1e8,225:0,226:0,237:0,238:0,259:0,260:0}))
-assert.deepEqual(summarizeTHS(ticks,'2026-12-21','15:00'),{time:'15:00',amount:6,market:[2200,1600,4000],net:2})
+const ticks=['1A0001','399001'].map(code=>({5:code,updateTime:'2026-12-21 15:00',19:3e8,37:2000,38:1100,39:800,223:2e8,224:1e8,225:0,226:0,237:7e8,238:1e8,259:5e8,260:2e8}))
+assert.deepEqual(summarizeTHS(ticks,'2026-12-21','15:00'),{time:'15:00',amount:6,market:[2200,1600,4000],mainNet:2})
 assert.equal(summarizeTHS(ticks,'2026-12-21','14:59'),null)
 assert.equal(summarizeTHS(ticks,'2026-12-22','15:00'),null)
 assert(!el('#desk').innerHTML.includes('只看自选'))
@@ -48,6 +48,13 @@ assert.equal(el('#dmain').innerHTML.split('点击分组名称隐藏 / 显示').l
 const options=el('#dmain').innerHTML.match(/扩散率 <select id="dlimit">(.*?)<\/select>/)[1]
 assert.deepEqual([...options.matchAll(/>(\d+)</g)].map(m=>+m[1]),[5,10,15,20,30])
 assert(options.includes('selected>5<'))
+const rankHtml=el('#dmain').innerHTML
+assert(!rankHtml.includes('展开个股阶段迁移统计'))
+assert(rankHtml.includes('download="多空趋势.xlsx"')&&rankHtml.includes('https://luckybdbd.github.io/tide-ashare/'))
+assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&rankHtml.indexOf('下载股池')<rankHtml.indexOf('持仓决策'))
+assert(rankHtml.includes('主力净流入'))
+assert(rankHtml.includes('市场温度</span><b style="color:#'))
+if(seed.board?.ths?.mainNet!=null)assert(rankHtml.includes('同花顺沪深'))
 function rendered(){
  const s=el('#dmain').innerHTML
  for(const label of ['分组排行榜','重点分组多占比','AI硬件分组多占比','科创综指','沪深成交额','量比','换手','30日涨幅','资金与结构共振','扩散率和多占比分时走势'])assert(s?.includes(label),label)

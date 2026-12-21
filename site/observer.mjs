@@ -1,5 +1,5 @@
-import {beijing,compute,live,moneyFrame} from './market.mjs?v=9'
-import {mainChart,aiChart,pairPlot} from './plots.mjs?v=9'
+import {beijing,compute,live,moneyFrame} from './market.mjs?v=11'
+import {mainChart,aiChart,pairPlot} from './plots.mjs?v=11'
 const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}
@@ -18,6 +18,12 @@ const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
 const session=t=>t<='11:30'?1:t>='13:00'?2:0
 const signed=n=>n==null?'—':(n>0?'+':'')+n.toFixed(2)
 const color=n=>n>0?'#c53b35':n<0?'#07815b':'#687479'
+function temperatureColor(n){
+ if(!Number.isFinite(n)||Math.abs(n-50)<=5)return '#596971'
+ const level=Math.abs(n-50)
+ const scale=n<50?['#288267','#087754','#00563a']:['#c15348','#c3312f','#981b25']
+ return scale[level>=25?2:level>=15?1:0]
+}
 const metric=n=>'<strong style="color:'+color(n)+'">'+signed(n)+'</strong>'
 const read=async path=>{
  const res=await fetch('data/'+path+'.json',{cache:'no-store',signal:AbortSignal.timeout(12000)})
@@ -33,12 +39,12 @@ const alerted=new Map()
 root.className='shell'
 const recorded=new Map(),details=new Map()
 root.innerHTML=`
-<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比和换手取自腾讯。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。大盘净额按这两个行情快照的四档买入额减卖出额合计，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势显示当日多、空转多、多转空、空四阶段。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark"><img src="mark.svg" width="34" height="34" alt=""><b>A-Share-Observer</b></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，前台每 60 秒尝试直取腾讯行情。休盘停止自动请求。休市日以行情日期为准。</p><p>指数、量比和换手取自腾讯。沪深成交额按上证指数与深证成指成交额合计，较昨同期对照上一交易日同一分钟，收盘后比较全天。涨跌平按同花顺上证指数、深证成指的上涨、下跌及总家数汇总，平为总数减涨跌。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，单位亿元，统计范围可能和 App 首页不同。成交额优先用同花顺，盘中昨同期取腾讯。同花顺时间不符或缺数时，家数及资金回退新浪，成交额回退腾讯。个股、分组资金仍取新浪。趋势显示当日多、空转多、多转空、空四阶段。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
 <label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
-<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组多头占比的等权均值。改善指净转多强度为正。市场广度按有效行情统计。自选和个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
+<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组多头占比的等权均值。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。自选和个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
 <span id="dnote"></span></div>
@@ -259,11 +265,10 @@ function draw(refresh=false){
  $('#dstatus').textContent=live?[day+' '+t,feedMessage||'站点快照',coverage+'/'+Object.keys(cache.bars).length+' 只',day!==cn.day?'非今日数据':cn.active&&age>3?'延迟 '+age+' 分钟':''].filter(Boolean).join(' · '):day+' '+t+' · 历史快照'
  $('#dnote').textContent=all.length+' 组 · 结构 '+(base||'—')+' → '+t+' · 资金 '+(cash?cash.source+' '+cash.time:ft||'未同步')
  const temp=all.reduce((s,r)=>s+r.pct,0)/all.length
- const overview=latest?marketData.overview:null
  const scored=all.filter(r=>r.score!=null)
  const max=k=>rows.filter(r=>r[k]!=null).sort((a,b)=>b[k]-a[k])[0]
  const leader=max('pct'),best=max('score')
- const card=(label,v,hint)=>'<div class="stat"><span>'+label+'</span><b>'+v+'</b><small>'+hint+'</small></div>'
+ const card=(label,v,hint,ink='inherit')=>'<div class="stat"><span>'+label+'</span><b style="color:'+ink+'">'+v+'</b><small>'+hint+'</small></div>'
  const matrix=rows.some(r=>r.score!=null)
  const x=v=>32+v*4.5,y=v=>150-Math.max(-120,Math.min(120,v*(matrix?2:6)))
  const split=x(30)
@@ -305,12 +310,11 @@ function draw(refresh=false){
  const stockX=$('.dstock')?.scrollLeft||0
  const panel=$('#dmain'),scroll=$('.dlist')?.scrollTop||0
  const kept=['.devents','.dstock'].map(k=>[k,$(k)?.scrollTop||0])
- const pathOpen=$('.pathbox')?.open
  const same=panel.dataset.group===focus?.g.id
  panel.dataset.group=focus?.g.id||''
  panel.innerHTML=`<div class="dcards">
  ${boardCards(board,cash)}
- ${card('市场温度',all.length?temp.toFixed(1)+'%':'—','多头占比 · '+all.length+' 组等权')}
+ ${card('市场温度',all.length?temp.toFixed(1)+'%':'—','多头占比 · '+all.length+' 组等权',temperatureColor(+temp.toFixed(1)))}
  ${card('改善板块',scored.length?scored.filter(r=>r.score>0).length+' / '+scored.length:'—','净转多强度为正')}
  </div>
  <div class="dgrid"><div class="dbox quadrant"><b>板块轮动</b>　<small>纵轴 · ${matrix?'净转多强度':'多头占比变化（百分点）'}</small>
@@ -320,7 +324,9 @@ function draw(refresh=false){
  <small>点选查看板块 · 尾迹近 30 分钟 · ${ft?'气泡按成交额缩放，有资金增量时按增量着色':'按纵轴正负着色'} · 超界贴边</small>
  <div class="dfocus">${focus?focus.g.name+'　多头 '+focus.pct+'%　候选 '+focus.candidates+'　强度 '+(focus.score??'—')+'　'+focus.sync:''}</div>
  </div>
- <div class="dbox ranks"><b>分组排行榜</b>　${[5,15,30].map(w=>'<button data-win="'+w+'" aria-pressed="'+(win===w)+'">'+w+' 分</button>').join('')}
+ <div class="dbox ranks"><div class="rank-tools"><b>分组排行榜</b>${[5,15,30].map(w=>'<button data-win="'+w+'" aria-pressed="'+(win===w)+'">'+w+' 分</button>').join('')}
+ <a href="https://luckybdbd.github.io/ma-cycle3-backtest/downloads/多空趋势.xlsx" download="多空趋势.xlsx" title="下载多空趋势 Excel">下载股池</a>
+ <a href="https://luckybdbd.github.io/tide-ashare/" target="_blank" rel="noopener noreferrer" title="打开潮汐 · A股决策台">持仓决策</a></div>
  ${tideTable(rows,focus,minute)}</div>
  </div>
  <div class="triptych">
@@ -331,16 +337,13 @@ function draw(refresh=false){
  <div class="dbox stock-panel">${focus?stocksTable(focus.g,snap):'请选择分组'}</div>
  <div class="dbox timeline"><b>实时事件时间轴</b>　<label>扩散率 <select id="dlimit">${limits.map(v=>'<option '+(limit===v?'selected':'')+'>'+v+'</option>').join('')}</select> 个百分点</label>
  <div class="devents">${events.reverse().join('')||'暂无满足条件的变化'}</div></div>
-</div>
-
- ${overview&&focus?'<details class="pathbox"><summary>展开个股阶段迁移统计</summary>'+migration(focus.g)+'</details>':''}`
+</div>`
  axisObserver?.disconnect()
  if(axisObserver)for(const svg of panel.querySelectorAll('.triptych svg'))axisObserver.observe(svg)
  for(const chart of [mainChart,aiChart])chart.trendControls(root,()=>draw())
  if(same&&$('.dstock'))$('.dstock').scrollLeft=stockX
  $('.dlist').scrollTop=scroll
  for(const [k,v] of kept)if($(k)&&(same||k!=='.dstock'))$(k).scrollTop=v
- if(pathOpen&&$('.pathbox'))$('.pathbox').open=true
 }
 function snapshot(date,time){
  const local=recorded.get(date+' '+time)
@@ -369,12 +372,12 @@ function boardCards(board,cash){
  const ths=board?.ths
  const [up,down,n]=ths?.market||cash?.market||[],flat=n-up-down
  const source=ths?'同花顺':cash?'新浪':''
- const flow=ths?.net!=null?ths:cash
- const flowLabel=ths?.net!=null?'同花顺汇总':cash?'新浪主力':'暂无快照'
+ const flow=ths?.mainNet!=null?{time:ths.time,net:ths.mainNet}:cash
+ const flowLabel=ths?.mainNet!=null?'同花顺沪深':cash?'新浪主力':'暂无快照'
  const breadth=n?'<div class="breadth"><span>涨跌平<small>' +source+'</small></span><div><span>跌 '+down+'</span><span>平 '+flat+'</span><span>涨 '+up+'</span></div><div class="rail"><i style="flex:'+down+'"></i><i style="flex:'+flat+'"></i><i style="flex:'+up+'"></i></div></div>':'<div class="breadth">涨跌平　—</div>'
  const amt=ths?.amount??board?.amount,yday=ths?.yesterday??board?.yesterday
  const diff=amt!=null&&yday!=null?amt-yday:null
- return indices+'<div class="fund-card"><span>大盘资金净流入</span><b>'+metric(flow?.net)+' 亿</b><small>'+flowLabel+' '+(flow?.time||'—')+'</small></div><div class="amount"><span>沪深成交额<small>'+(ths?'同花顺':amt!=null?'腾讯':'')+'</small></span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
+ return indices+'<div class="fund-card"><span>主力净流入</span><b>'+metric(flow?.net)+' 亿</b><small>'+flowLabel+' '+(flow?.time||'—')+'</small></div><div class="amount"><span>沪深成交额<small>'+(ths?'同花顺':amt!=null?'腾讯':'')+'</small></span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
 }
 let stockKey=4,stockDir=-1
 function stocksTable(group,snap){
@@ -402,12 +405,6 @@ function stocksTable(group,snap){
  const rows=items.map(([code,name,price,stage,gap,pct,ratio,turn,net,r10,r30])=>
   `<tr><td>${code}</td><td title="${stage}">${esc(name)}</td><td style="color:${color(pct)}">${price?.toFixed(2)??'—'}</td><td class="phase" data-stage="${stage}">${stage}</td><td>${rate(gap)}</td><td>${rate(pct)}</td><td>${ratio?.toFixed(2)??'—'}</td><td>${turn==null?'—':turn.toFixed(2)+'%'}</td><td>${metric(net)}</td><td>${rate(r10)}</td><td>${rate(r30)}</td></tr>`).join('')
  return '<b>'+g.name+' · 成分股</b>　<small>'+(report?'共 '+items.length+' 只'+(snap.partial?' · 腾讯分时价，未存字段显示 —':''):details.get(day)===null?'正在加载明细…':'历史未存可比个股明细')+'</small><div class="dstock"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
-}
-function migration(g){
- if(!g.paths)return ''
- const p=g.paths,n=Object.keys(p).filter(k=>k.startsWith('空转多→')).reduce((a,k)=>a+p[k],0)
- const rate=k=>n?(100*(p['空转多→'+k]||0)/n).toFixed(1)+'%':'—'
- return `<div class="dbox"><b>${g.name} · 昨日候选 ${g.previousCandidates} 只　可追踪 ${n} 只　兑现 ${rate('多')}　退回空头 ${rate('空')}</b><p>${Object.entries(p).filter(([k])=>new Set(k.split('→')).size>1).map(([k,v])=>k+' '+v).join('　 ')} </p><small>同股比较 · 昨日候选仍在候选池 ${p['空转多→空转多']||0} 只 · 负向迁移 ${g.negative} 次 · 新增蓄势 ${g.newBull} 只</small></div>`
 }
 root.onclick=e=>{
  const b=e.target.closest('button')

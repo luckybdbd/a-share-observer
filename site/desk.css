@@ -66,7 +66,6 @@ body.watching{padding:0!important;background:#f0f3f4}
 #desk .dstock>div{grid-template-columns:1fr 1.5fr 1fr 1fr 1fr}
 #desk .dstock span:nth-last-child(-n+2){text-align:right}
 #desk .detailrow svg{margin:3px auto;height:calc(100% - 21px)}
-#desk .pathbox{padding:5px;color:#526160}
 @media(max-height:800px) and (min-width:1001px){
 #desk{--top:clamp(224px,34vh,270px);--mid:clamp(118px,18vh,144px);--bot:clamp(120px,18vh,144px)}
 #desk .dcards small:last-child{display:none}
@@ -117,8 +116,6 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk #dnote{color:#465f64;letter-spacing:.1px}
 #desk .dcards>div,#desk .dbox{border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 3px #142c3510}
 #desk .dcards>div{background:linear-gradient(130deg,#fff 65%,#f4f9f9);padding:8px 14px}
-#desk .dcards>div.stat:nth-last-child(2){background:linear-gradient(130deg,#0b7167,#0e534e);border:1px solid #1d615e;color:white}
-#desk .dcards>div.stat:nth-last-child(2) small{color:#e0faf4}
 #desk .dcards b{letter-spacing:-.4px;font-weight:650;line-height:1.25;margin:2px 0}
 #desk .dbox>b:first-child{border-left:3px solid var(--teal);padding-left:7px;vertical-align:middle}
 #desk .dlist th{background:#eff5f5;color:#425c61;z-index:1}
@@ -137,9 +134,6 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk .dlist,#desk .devents,#desk .dstock,#desk .dres{overscroll-behavior:contain}
 #desk .dgrid .quadrant svg{max-height:none}
 #desk svg text{font-family:"Segoe UI","Microsoft YaHei",sans-serif}
-#desk .pathbox{margin:6px auto;font-size:12px}
-#desk .pathbox>summary{text-align:center}
-#desk .pathbox>div{margin-top:8px}
 #desk .ranks .dlist{height:calc(100% - 51px)}
 #desk .dhead summary,#desk .dbar label{white-space:nowrap}
 #desk .dbar input[type=range]{min-width:50px}
@@ -187,7 +181,7 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
  #desk .dbar{gap:5px}
  #desk .dbar>b:first-child{display:none}
  #desk .dbar input[type=range]{width:100%;flex:1}
- #desk .ranks>button{font-size:12px;padding:5px}
+ #desk .rank-tools>button{font-size:12px;padding:5px}
  #desk .dbox>small{font-size:10.5px}
  #desk .ranks .dlist{height:calc(100% - 61px)}
  #desk .dstock>div{grid-template-columns:.95fr 1.3fr .96fr .98fr .83fr}
@@ -345,12 +339,24 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk .phase[data-stage="多转空"]{color:#397282}
 
 #desk .dcards>div>span>small:last-child{display:inline;margin-left:5px;font-size:10px;color:#607574}
-#desk .breadth>span{margin-bottom:3px}
+#desk .breadth>span{margin-bottom:6px}
+#desk .breadth .rail{margin-top:9px}
+#desk .rank-tools{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#desk .rank-tools b{margin-right:5px}
+#desk .rank-tools a{font-size:12px;font-weight:600;color:#006f67;background:#eaf6f4;border:1px solid #c4e3dd;border-radius:6px;padding:3px 9px;text-decoration:none}
+#desk .rank-tools a:first-of-type{margin-left:7px}
+#desk .rank-tools a:hover,#desk .rank-tools a:focus-visible{color:white;background:#006f67}
+@media(max-width:520px){
+ #desk .rank-tools{gap:2px;flex-wrap:wrap}
+ #desk .rank-tools b{font-size:13px;margin-right:0}
+ #desk .rank-tools>button,#desk .rank-tools a{font-size:11px;padding:4px}
+ #desk .rank-tools a:first-of-type{margin-left:2px}
+}
 #desk .triptych svg text{font-size:10px}
 #desk .triptych svg{overflow:visible}
 #desk .dhead #refresh,#desk .dhead details{margin-left:0}
 #desk .trend-head b{margin-right:3px}
-#desk .key-body small,#desk .pathbox>summary,#desk .dbox table tbody td,#desk .dcards>div{text-align:left}
+#desk .key-body small,#desk .dbox table tbody td,#desk .dcards>div{text-align:left}
 #desk .dbox table thead th,#desk .dbox table thead th button{text-align:center}
 #desk .dcards .idx small,#desk .dcards .stat{justify-content:flex-start;gap:5px}
 #desk .dcards>div.stat{justify-content:center}

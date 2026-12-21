@@ -122,12 +122,12 @@ export function summarizeTHS(rows,day,time){
  for(const [i,r] of rows.entries()){
   if(r?.[5]!==thsCodes[i]||r.updateTime!==stamp||![37,38,39,19].every(k=>valid(r[k]))||+r[37]<1000||+r[38]+ +r[39]>+r[37]||!(+r[19]>0))return null
   total+=+r[37];up+=+r[38];down+=+r[39];amount+=+r[19]
-  // Four pairs of buy and sell amounts, in yuan.
-  const pairs=[223,225,237,259]
+  // THS 大单(主力): exclude medium and small trades (259/260, 237/238).
+  const pairs=[223,225]
   if(!pairs.every(k=>valid(r[k])&&valid(r[k+1]))||!pairs.some(k=>+r[k]||+r[k+1]))net=NaN
   for(const k of pairs)net+=r[k]-r[k+1]
  }
- return {time,market:[up,down,total],net:Number.isFinite(net)?+(net/1e8).toFixed(2):null,amount:amount/1e8}
+ return {time,market:[up,down,total],mainNet:Number.isFinite(net)?+(net/1e8).toFixed(2):null,amount:amount/1e8}
 }
 export async function thsBoard(day,time,base){
  const rows=await Promise.all(thsCodes.map(async c=>(await thsQuote('realhead/hs_'+c+'/last')).items))
