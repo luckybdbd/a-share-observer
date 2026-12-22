@@ -119,7 +119,12 @@ let caughtUp='',resuming=false
 async function resumeLive(){
  const cn=beijing()
  if(document.hidden||select.value||!auto||fetching||resuming)return
- if(cn.active)return poll()
+ if(cn.active){
+  // A hidden tab may have missed a deployment or aborted the last quote.
+  if(Date.now()-remoteAt>=60000)remoteAt=0
+  if(!cache||cache.day!==cn.day||cache.time<cn.time)lastPull=0
+  return poll()
+ }
  const target=cn.lunch?'11:30':cn.closing?'15:00':null
  if(!target||!cache)return
  const stamp=cn.day+' '+target
@@ -180,7 +185,7 @@ async function poll(force=false){
   if(beijing().active&&Date.now()-remoteAt>60000)await download().catch(()=>{})
   if(!select.value&&cloud&&(!cache||cloud.day+' '+cloud.time>cache.day+' '+cache.time))present(cloud)
   else if(!select.value&&cache&&cloud?.money?.day===cache.day&&cloud.money.time<=cache.time&&(!cache.money||cloud.money.time>cache.money.time))present({...cache,money:cloud.money})
-  else if(!select.value&&cache)draw()
+  else if(!select.value&&cache)present(cache)
   else if(!cache)$('#dstatus').textContent='数据源不可用，请刷新重试。'
  }finally{fetching=false;paintClock()}
 }
@@ -545,6 +550,9 @@ async function checkVersion(){
  }catch{}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();return resumeLive()}})
-if(typeof window!=='undefined')window.addEventListener('pageshow',()=>{checkVersion();if(cache)resumeLive()})
+if(typeof window!=='undefined'){
+ window.addEventListener('pageshow',()=>{checkVersion();if(cache)resumeLive()})
+ window.addEventListener('online',()=>{if(beijing().active)return resumeLive()})
+}
 setInterval(()=>poll(),5000)
 boot()

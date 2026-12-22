@@ -211,6 +211,17 @@ const settled=calls
 time='12:30';await tick();assert.equal(calls,settled);await resume();assert.equal(calls,settled+3)
 time='13:00';await tick()
 assert(el('#dnote').textContent.includes('新浪 13:00'))
+assert(el('#dstatus').textContent.includes('2030-01-07 13:00'))
+// Phone locked during trading, then foregrounded. Keep morning history.
+document.hidden=true
+const locked=calls
+time='13:06';await tick();assert.equal(calls,locked)
+document.hidden=false;await resume()
+assert(el('#dstatus').textContent.includes('2030-01-07 13:06'))
+assert(el('#dnote').textContent.includes('新浪 13:06'))
+assert(el('#dnote').textContent.includes('7 个时点'),el('#dnote').textContent)
+time='13:07';await tick()
+assert(el('#dstatus').textContent.includes('2030-01-07 13:07'))
 const afterLunch=calls
 time='15:00';await tick();assert.equal(calls,afterLunch)
 Date.now=realNow
