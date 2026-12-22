@@ -350,12 +350,16 @@ body.watching{margin:0;background:#edf2f3;color:#10292f}
 #desk .rank-tools a:first-of-type{margin-left:7px}
 #desk .rank-tools a:hover,#desk .rank-tools a:focus-visible{color:white;background:#006f67}
 @media(max-width:520px){
- #desk .rank-tools{gap:2px;flex-wrap:wrap}
+ #desk .rank-tools{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-bottom:4px}
+ #desk .rank-tools b{grid-column:span 6}
+ #desk .rank-tools>button{grid-column:span 2}
+ #desk .rank-tools a{grid-column:span 4;text-align:center}
+ #desk .rank-tools a:first-of-type{margin-left:0}
  #desk .ranks{display:flex;flex-direction:column}
  #desk .ranks .dlist{height:auto;flex:1;min-height:0}
  #desk .rank-tools b{font-size:13px;margin-right:0}
  #desk .rank-tools>button,#desk .rank-tools a{font-size:11px;padding:4px}
- #desk .rank-tools a:first-of-type{margin-left:2px}
+
 }
 #desk .triptych svg text{font-size:10px}
 #desk .triptych svg{overflow:visible}

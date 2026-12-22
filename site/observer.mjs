@@ -482,6 +482,31 @@ async function boot(){
   $('#dstatus').textContent='快照加载失败，请点击刷新。'
  }
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+// A restored mobile tab can keep an old JS bundle even after the data refreshes.
+let lastVersionCheck=0
+async function checkVersion(){
+ if(document.hidden||Date.now()-lastVersionCheck<60000)return
+ lastVersionCheck=Date.now()
+ try{
+  const url=new URL('index.html',location.href)
+  url.searchParams.set('check',lastVersionCheck)
+  const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(6000)})
+  if(!res.ok)return
+  const next=Number((await res.text()).match(/observer[.]mjs[?]v=(\d+)/)?.[1])
+  const current=Number(new URL(import.meta.url).searchParams.get('v'))
+  if(!(next>current)||$('#pageUpdate'))return
+  const button=document.createElement('button')
+  button.id='pageUpdate'
+  button.textContent='更新页面'
+  button.onclick=()=>{
+   const target=new URL(location.href)
+   target.searchParams.set('v',next)
+   location.replace(target.href)
+  }
+  $('.dhead').append(button)
+ }catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();checkVersion()}})
+if(typeof window!=='undefined')window.addEventListener('pageshow',checkVersion)
 setInterval(()=>poll(),5000)
 boot()
