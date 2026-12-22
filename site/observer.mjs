@@ -27,7 +27,7 @@ function temperatureColor(n){
 }
 const metric=(n,unit='')=>'<strong style="color:'+color(n)+'">'+signed(n)+(n==null?'':unit)+'</strong>'
 const read=async path=>{
- const res=await fetch('data/'+path+'.json'+(path==='state'||path==='days'?'?t='+Math.floor(Date.now()/60000):''),{cache:'no-store',signal:AbortSignal.timeout(12000)})
+ const res=await fetch('data/'+path+'.json'+(path==='state'||path==='days'||path.startsWith('archive/')?'?t='+Math.floor(Date.now()/60000):''),{cache:'no-store',signal:AbortSignal.timeout(12000)})
  if(!res.ok) throw Error(path)
  return res.json()
 }
@@ -44,7 +44,7 @@ root.innerHTML=`
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
 <label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
-<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。历史轨迹由本站快照和本机观测共同组成，关闭页面时没有逐分钟录制。</div></details></div>
+<p>所选窗口下降达阈值，或日内扩散率曾达 60% 且回落至少 15 个百分点，标记退潮。午休前后不做短时比较。高点仅取已采集的可比快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。轨迹与事件优先使用共享分钟记录，本机实时观测补充尚未发布的时点。腾讯分钟价重建的历史中，未采集的资金显示为缺失。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
 <span id="dnote"></span></div>
@@ -74,6 +74,7 @@ async function download(){
  if(cloud&&cloud.day+' '+cloud.time>state.day+' '+state.time)return
  cloud=state
  days={...days,...index}
+ if(Object.keys(archive.frames||{}).length!==Object.keys(remote[state.day]?.frames||{}).length)details.delete(state.day)
  remote[state.day]=archive
  remoteAt=Date.now()
  menu()
@@ -91,7 +92,7 @@ function present(state,refresh=false){
  if(select.value)return
  const hist=remote[state.day]
  day=state.day
- frames={...hist?.frames,...local}
+ frames={...local,...hist?.frames,[state.time]:r.frame}
  Object.assign(liveFlows[day]??={},moneyFrame(groups,state))
  flows={...hist?.flows,...liveFlows[day]}
  times=Object.keys(frames).filter(k=>k<=state.time).sort()
@@ -106,7 +107,7 @@ async function load(){
   if(!remote[date])remote[date]=await read('archive/'+date).catch(()=>null)
   if(id!==request||date!==select.value)return
   const hist=remote[date]
-  const data={...hist?.frames,...readMemo(date)}
+  const data={...readMemo(date),...hist?.frames}
   const ts=Object.keys(data).sort()
   if(!ts.length)throw Error('暂无记录')
   day=date;frames=data;flows={...hist?.flows,...liveFlows[date]};times=ts
@@ -122,7 +123,17 @@ async function resumeLive(){
  const target=cn.lunch?'11:30':cn.closing?'15:00':null
  if(!target||!cache)return
  const stamp=cn.day+' '+target
- if(caughtUp===stamp||cache.day+' '+cache.time>=stamp)return
+ if(cache.day+' '+cache.time>=stamp){
+  if(Date.now()-remoteAt>60000){
+   resuming=true
+   try{
+    await download()
+    if(!select.value&&!document.hidden&&auto)present(cache)
+   }catch{}finally{resuming=false}
+  }
+  return
+ }
+ if(caughtUp===stamp)return
  caughtUp=stamp
  resuming=true
  try{
@@ -142,7 +153,7 @@ async function poll(force=false){
  fetching=true;lastPull=Date.now();paintClock()
  try{
   if(!groups)groups=await fetch('groups.json',{cache:'no-store'}).then(r=>r.json())
-  if(!cloud||Date.now()-remoteAt>900000)await download().catch(()=>{})
+  if(force||!cloud||Date.now()-remoteAt>300000)await download().catch(()=>{})
   if(!cloud)throw Error('未取得基准快照')
   const base=cache&&cache.day+' '+cache.time>cloud.day+' '+cloud.time?cache:cloud
   const state=await live(base,cn,closing)
@@ -300,7 +311,7 @@ function draw(refresh=false){
  const coverage=valid?Object.values(cache.stocks).filter(q=>q[1]).length:0
  $('#dstatus').className=warning?'warn':''
  $('#dstatus').textContent=live?[day+' '+t,feedMessage||'站点快照',coverage+'/'+Object.keys(cache.bars).length+' 只',day!==cn.day?'非今日数据':cn.active&&age>3?'延迟 '+age+' 分钟':''].filter(Boolean).join(' · '):day+' '+t+' · 历史快照'
- $('#dnote').textContent=all.length+' 组 · 结构 '+(base||'—')+' → '+t+' · 资金 '+(cash?cash.source+' '+cash.time:ft||'未同步')+(staleFunds?' · 资金延迟':'')
+ $('#dnote').textContent=all.length+' 组 · '+(index+1)+' 个时点 · 结构 '+(base||'—')+' → '+t+' · 资金 '+(cash?cash.source+' '+cash.time:ft||'未同步')+(staleFunds?' · 资金延迟':'')
  const validGroups=all.filter(r=>r.tide?.reliable)
  const temp=validGroups.length?validGroups.reduce((s,r)=>s+r.tide.value,0)/validGroups.length:null
  const scored=all.filter(r=>r.score!=null)
@@ -369,12 +380,12 @@ function draw(refresh=false){
  </div>
  <div class="triptych">
  <div class="dbox pair">${focus?pairPlot(focus.g,focus.series.filter(p=>p.reliable),t):'请选择分组'}</div>
- ${[mainChart,aiChart].map((chart,i)=>'<div class="dbox key-trend" data-panel="'+(i?'ai':'key')+'">'+chart.keyPlot(days,day,t,liveTrend[day]?.[t]||remote[day]?.trends?.[t])+'</div>').join('')}
+ ${[mainChart,aiChart].map((chart,i)=>'<div class="dbox key-trend" data-panel="'+(i?'ai':'key')+'">'+chart.keyPlot(days,day,t,(latest?liveTrend[day]?.[t]:remote[day]?.trends?.[t])||liveTrend[day]?.[t]||remote[day]?.trends?.[t])+'</div>').join('')}
  </div>
  <div class="lower">
  <div class="dbox stock-panel">${focus?stocksTable(focus.g,snap):'请选择分组'}</div>
  <div class="dbox timeline"><b>实时事件时间轴</b>　<label>扩散率 <select id="dlimit">${limits.map(v=>'<option '+(limit===v?'selected':'')+'>'+v+'</option>').join('')}</select> 个百分点</label>
- <div class="devents">${events.reverse().join('')||'暂无满足条件的变化'}</div></div>
+ <div class="devents">${events.reverse().join('')||(index===0?'等待更多分时记录':'暂无满足条件的变化')}</div></div>
 </div>`
  axisObserver?.disconnect()
  if(axisObserver)for(const svg of panel.querySelectorAll('.triptych svg'))axisObserver.observe(svg)
@@ -399,7 +410,9 @@ function snapshot(date,time){
  const prices=data?.prices?.[time]
  if(!prices)return null
  const stocks=Object.fromEntries(Object.entries(prices).map(([c,p])=>[c,[data.names[c],p,data.prev?.[c]>0?+((p/data.prev[c]-1)*100).toFixed(2):null]]))
- return {day:date,time,stocks,board:data.boards?.[time],bars:data.bars,partial:true}
+ const amounts=data.amounts?.[time]
+ const volumes=amounts?Object.fromEntries(Object.entries(amounts).map(([c,v])=>[c,v/1e8])):undefined
+ return {day:date,time,stocks,volumes,board:data.boards?.[time],bars:data.bars,partial:true}
 }
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function boardCards(board,cash){
@@ -531,7 +544,7 @@ async function checkVersion(){
   $('.dhead').append(button)
  }catch{}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){resumeLive();checkVersion()}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();return resumeLive()}})
 if(typeof window!=='undefined')window.addEventListener('pageshow',()=>{checkVersion();if(cache)resumeLive()})
 setInterval(()=>poll(),5000)
 boot()

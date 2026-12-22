@@ -1,8 +1,15 @@
+import {tradingMinutes,rebuild} from './history.mjs'
 import {summarizeTHS,beijing,stage,compute,live,strength,trailing,maGap} from '../site/market.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'))
 const groups=json('site/groups.json'),seed=json('feed/state.json')
+assert.equal(tradingMinutes('11:30').length,121)
+assert.equal(tradingMinutes('13:00')[121],'13:00')
+const tapes=Object.fromEntries(Object.keys(seed.bars).map(c=>[c,{'09:30':seed.bars[c].at(-1)}]))
+const shared={frames:{}}
+assert.equal(rebuild(groups,{...seed,time:'09:30'},shared,{},tapes),1)
+assert.equal(rebuild(groups,{...seed,time:'09:30'},shared,{},tapes),0)
 for(const t of ['09:29','11:30','11:59','12:59','15:00','20:00']){
  const clock=beijing(Date.parse('2026-12-21T'+t+':00+08:00'))
  assert.equal(clock.active,false)
@@ -201,7 +208,7 @@ await resume()
 for(let i=0;i<100&&!el('#dstatus').textContent.includes('2030-01-07 11:30');i++)await new Promise(r=>setTimeout(r,10))
 assert(el('#dstatus').textContent.includes('2030-01-07 11:30'),el('#dstatus').textContent)
 const settled=calls
-time='12:30';await tick();await resume();assert.equal(calls,settled)
+time='12:30';await tick();assert.equal(calls,settled);await resume();assert.equal(calls,settled+3)
 time='13:00';await tick()
 assert(el('#dnote').textContent.includes('新浪 13:00'))
 const afterLunch=calls
