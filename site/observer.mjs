@@ -339,7 +339,7 @@ function draw(refresh=false){
  </div>
  <div class="dbox ranks"><div class="rank-tools"><b>分组排行榜</b>${[5,15,30].map(w=>'<button data-win="'+w+'" aria-pressed="'+(win===w)+'">'+w+' 分</button>').join('')}
  <a href="https://luckybdbd.github.io/ma-cycle3-backtest/downloads/多空趋势.xlsx" download="多空趋势.xlsx" title="下载多空趋势 Excel">下载股池</a>
- <a href="https://luckybdbd.github.io/tide-ashare/" target="_blank" rel="noopener noreferrer" title="打开潮汐 · A股决策台">持仓决策</a><a href="https://luckybdbd.github.io/ma-cycle3-backtest/" target="_blank" rel="noopener noreferrer" title="打开5破10推演量化策略">5破10量化</a></div>
+ <a href="https://luckybdbd.github.io/tide-ashare/" target="_blank" rel="noopener noreferrer" title="打开潮汐 · A股决策台">买卖决策</a><a href="https://luckybdbd.github.io/ma-cycle3-backtest/" target="_blank" rel="noopener noreferrer" title="打开5破10推演量化策略">5破10量化</a></div>
  ${tideTable(rows,focus,minute)}</div>
  </div>
  <div class="triptych">

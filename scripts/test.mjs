@@ -57,7 +57,7 @@ const rankHtml=el('#dmain').innerHTML
 assert(!rankHtml.includes('展开个股阶段迁移统计'))
 assert(!/data-star=|☆|★|自选/.test(el('#desk').innerHTML+rankHtml))
 assert(rankHtml.includes('download="多空趋势.xlsx"')&&rankHtml.includes('https://luckybdbd.github.io/tide-ashare/'))
-assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&rankHtml.indexOf('下载股池')<rankHtml.indexOf('持仓决策'))
+assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&rankHtml.indexOf('下载股池')<rankHtml.indexOf('买卖决策'))
 assert(rankHtml.includes('主力净流入'))
 const currentStages=compute(groups,seed).stages.groups
 const expectedTemp=groups.reduce((sum,g)=>sum+100*Object.values(currentStages[g.id]).filter(v=>v==='多'||v==='空转多').length/g.codes.length,0)/groups.length
