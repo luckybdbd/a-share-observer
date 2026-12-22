@@ -6,12 +6,13 @@ const groups=read('site/groups.json'),seed=read('feed/state.json'),days=read('fe
 const clock=beijing()
 import {fetchMoney} from '../site/money.mjs'
 async function update(){
- if(!clock.active&&!clock.closing)return
+ const settle=clock.closing||(clock.lunch&&process.argv.includes('--lunch'))
+ if(!clock.active&&!settle)return
  if(clock.closing&&seed.day===clock.day&&seed.time==='15:00')return
- const state=await live(seed,clock,clock.closing)
+ const state=await live(seed,clock,settle)
  if(state.day+' '+state.time<=seed.day+' '+seed.time)return
- try{state.money=await fetchMoney(state,clock.closing)}catch(err){console.warn('资金快照未更新',err.message)}
- if(!clock.closing&&!beijing().active)return
+ try{state.money=await fetchMoney(state,settle)}catch(err){console.warn('资金快照未更新',err.message)}
+ if(!settle&&!beijing().active)return
  const result=compute(groups,state)
  const file='feed/archive/'+state.day+'.json'
  const archive=fs.existsSync(file)?read(file):{frames:{},flows:{}}

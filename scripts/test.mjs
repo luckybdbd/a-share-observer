@@ -32,11 +32,12 @@ function el(k){
  if(!elMap.has(k))elMap.set(k,{value:'',dataset:{},querySelector:el,setAttribute(){},replaceChildren(){},classList:{toggle(){}}})
  return elMap.get(k)
 }
-globalThis.document={querySelector:el,addEventListener(){},hidden:true}
+let resume
+globalThis.document={querySelector:el,addEventListener(name,fn){if(name==='visibilitychange')resume=fn},hidden:true}
 globalThis.Option=class{}
 let tick
 globalThis.setInterval=fn=>{tick=fn}
-globalThis.fetch=async path=>({ok:true,json:()=>json('site/'+path)})
+globalThis.fetch=async path=>({ok:true,json:()=>json('site/'+path.split('?')[0])})
 await import('../site/observer.mjs')
 await new Promise(r=>setTimeout(r,40))
 assert(el('#desk').innerHTML.includes('跳级 × 3'))
@@ -154,7 +155,7 @@ for(let i=0;i<4000;i++)sampleSymbols.push('sz00'+String(i).padStart(4,'0'))
 const moneySymbols=[...new Set(sampleSymbols)].filter(k=>/^(sh(60[0153]|68[89])|sz(00[0-3]|30[012])|bj92\d)\d{3}$/.test(k)).slice(0,5100)
 globalThis.fetch=async url=>{
  calls++
- if(!url.startsWith('https:'))return {ok:true,json:()=>json('site/'+url)}
+ if(!url.startsWith('https:'))return {ok:true,json:()=>json('site/'+url.split('?')[0])}
  if(url.includes('fqkline'))return {ok:true,json:()=>({data:{sh000001:{day:[[seed.base],[seed.day],['2030-01-07']]}}})}
  if(url.includes('MoneyFlow')){
   if(failMoney)throw Error('offline')
@@ -195,6 +196,12 @@ assert(el('#dmain').innerHTML.includes('共振按同窗变化'))
 assert(el('#dnote').textContent.includes('新浪 09:45'))
 const beforeLunch=calls
 time='11:30';await tick();time='12:59';await tick();assert.equal(calls,beforeLunch)
+time='11:41'
+await resume()
+for(let i=0;i<100&&!el('#dstatus').textContent.includes('2030-01-07 11:30');i++)await new Promise(r=>setTimeout(r,10))
+assert(el('#dstatus').textContent.includes('2030-01-07 11:30'),el('#dstatus').textContent)
+const settled=calls
+time='12:30';await tick();await resume();assert.equal(calls,settled)
 time='13:00';await tick()
 assert(el('#dnote').textContent.includes('新浪 13:00'))
 const afterLunch=calls
