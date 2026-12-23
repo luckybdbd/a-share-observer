@@ -17,7 +17,7 @@ const root=document.querySelector('#desk')
 const $=s=>root.querySelector(s)
 export function stampedPoolDownloadName(name, now = new Date()) {
  const pad = value => String(value).padStart(2, '0')
- const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+ const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`
  const dot = String(name).lastIndexOf('.')
  return dot > 0 ? `${name.slice(0, dot)}_${stamp}${name.slice(dot)}` : `${name}_${stamp}`
 }

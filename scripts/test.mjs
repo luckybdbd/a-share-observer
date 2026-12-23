@@ -46,8 +46,8 @@ let tick
 globalThis.setInterval=fn=>{tick=fn}
 globalThis.fetch=async path=>({ok:true,json:()=>json('site/'+path.split('?')[0])})
 const observerModule=await import('../site/observer.mjs')
-assert.equal(observerModule.stampedPoolDownloadName('多空趋势.xlsx',new Date(2026,11,23,18,10,20)),'多空趋势_20261223_181020.xlsx')
-assert.equal(observerModule.stampedPoolDownloadName('多空趋势.xlsx',new Date(2026,0,2,3,4,5)),'多空趋势_20260102_030405.xlsx')
+assert.equal(observerModule.stampedPoolDownloadName('多空趋势.xlsx',new Date(2026,11,23,18,10,20)),'多空趋势_20261223_1810.xlsx')
+assert.equal(observerModule.stampedPoolDownloadName('多空趋势.xlsx',new Date(2026,0,2,3,4,5)),'多空趋势_20260102_0304.xlsx')
 await new Promise(r=>setTimeout(r,40))
 assert(el('#desk').innerHTML.includes('跳级 × 3'))
 assert(el('#desk').innerHTML.includes('多 ＋ 空转多'))
