@@ -15,6 +15,17 @@ function readMemo(d){
 
 const root=document.querySelector('#desk')
 const $=s=>root.querySelector(s)
+export function stampedPoolDownloadName(name, now = new Date()) {
+ const pad = value => String(value).padStart(2, '0')
+ const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+ const dot = String(name).lastIndexOf('.')
+ return dot > 0 ? `${name.slice(0, dot)}_${stamp}${name.slice(dot)}` : `${name}_${stamp}`
+}
+document.addEventListener('click', event => {
+ const link = event.target?.closest?.('a[data-download-base]')
+ if (!link) return
+ link.download = stampedPoolDownloadName(link.dataset.downloadBase || link.download || 'download')
+}, true)
 const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
 const session=t=>t<='11:30'?1:t>='13:00'?2:0
 const signed=n=>n==null?'—':(n>0?'+':'')+n.toFixed(2)
@@ -379,7 +390,7 @@ function draw(refresh=false){
  <div class="dfocus">${focus?focus.g.name+'　分组多占比'+focus.pct.toFixed(1)+'%　扩散率 '+(focus.tide?.reliable?focus.tide.value.toFixed(1)+'%':'—')+'　强度 '+(focus.score??'—')+'　'+focus.sync:''}</div>
  </div>
  <div class="dbox ranks"><div class="rank-tools"><b>分组排行榜</b>${[5,15,30].map(w=>'<button data-win="'+w+'" aria-pressed="'+(win===w)+'">'+w+' 分</button>').join('')}
- <a href="https://luckybdbd.github.io/ma-cycle3-backtest/downloads/多空趋势.xlsx" download="多空趋势.xlsx" title="下载多空趋势 Excel">下载股池</a>
+ <a href="https://luckybdbd.github.io/ma-cycle3-backtest/downloads/多空趋势.xlsx" download="多空趋势.xlsx" data-download-base="多空趋势.xlsx" title="下载多空趋势 Excel">下载股池</a>
  <a href="https://luckybdbd.github.io/tide-ashare/" target="_blank" rel="noopener noreferrer" title="打开潮汐 · A股决策台">买卖决策</a><a href="https://luckybdbd.github.io/ma-cycle3-backtest/" target="_blank" rel="noopener noreferrer" title="打开5破10推演量化策略">5破10量化</a></div>
  ${tideTable(rows,focus,minute)}</div>
  </div>

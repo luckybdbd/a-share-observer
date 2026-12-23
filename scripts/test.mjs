@@ -45,7 +45,9 @@ globalThis.Option=class{}
 let tick
 globalThis.setInterval=fn=>{tick=fn}
 globalThis.fetch=async path=>({ok:true,json:()=>json('site/'+path.split('?')[0])})
-await import('../site/observer.mjs')
+const observerModule=await import('../site/observer.mjs')
+assert.equal(observerModule.stampedPoolDownloadName('多空趋势.xlsx',new Date(2026,11,23,18,10,20)),'多空趋势_20261223_181020.xlsx')
+assert.equal(observerModule.stampedPoolDownloadName('多空趋势.xlsx',new Date(2026,0,2,3,4,5)),'多空趋势_20260102_030405.xlsx')
 await new Promise(r=>setTimeout(r,40))
 assert(el('#desk').innerHTML.includes('跳级 × 3'))
 assert(el('#desk').innerHTML.includes('多 ＋ 空转多'))
@@ -64,7 +66,7 @@ assert(el('#dmain').innerHTML.includes('https://luckybdbd.github.io/ma-cycle3-ba
 const rankHtml=el('#dmain').innerHTML
 assert(!rankHtml.includes('展开个股阶段迁移统计'))
 assert(!/data-star=|☆|★|自选/.test(el('#desk').innerHTML+rankHtml))
-assert(rankHtml.includes('download="多空趋势.xlsx"')&&rankHtml.includes('https://luckybdbd.github.io/tide-ashare/'))
+assert(rankHtml.includes('download="多空趋势.xlsx"')&&rankHtml.includes('data-download-base="多空趋势.xlsx"')&&rankHtml.includes('https://luckybdbd.github.io/tide-ashare/'))
 assert(rankHtml.includes('>买卖决策</a>')&&!rankHtml.includes('>持仓决策</a>'))
 assert(rankHtml.indexOf('30 分</button>')<rankHtml.indexOf('下载股池')&&rankHtml.indexOf('下载股池')<rankHtml.indexOf('买卖决策'))
 assert(rankHtml.includes('主力净流入'))
