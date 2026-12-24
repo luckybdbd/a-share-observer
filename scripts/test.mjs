@@ -1,4 +1,4 @@
-import {tradingMinutes,rebuild} from './history.mjs'
+import {tradingMinutes,rebuild,buildIndexBoards} from './history.mjs'
 import {summarizeTHS,beijing,stage,compute,live,strength,trailing,maGap} from '../site/market.mjs'
 import {pairPlot} from '../site/plots.mjs'
 import assert from 'node:assert/strict'
@@ -11,6 +11,18 @@ const tapes=Object.fromEntries(Object.keys(seed.bars).map(c=>[c,{'09:30':seed.ba
 const shared={frames:{}}
 assert.equal(rebuild(groups,{...seed,time:'09:30'},shared,{},tapes),1)
 assert.equal(rebuild(groups,{...seed,time:'09:30'},shared,{},tapes),0)
+const idxSeries=[
+ {prec:100,now:new Map([['09:30',{price:100,amount:1e8}],['09:31',{price:101,amount:2e8}]]),prev:new Map([['09:30',{amount:.4e8}],['09:31',{amount:.5e8}]])},
+ {prec:200,now:new Map([['09:30',{price:200,amount:2e8}],['09:31',{price:198,amount:4e8}]]),prev:new Map([['09:30',{amount:1e8}],['09:31',{amount:3e8}]])},
+ {prec:300,now:new Map([['09:30',{price:300,amount:9e8}],['09:31',{price:303,amount:9e8}]])},
+ {prec:400,now:new Map([['09:30',{price:400,amount:9e8}],['09:31',{price:396,amount:9e8}]])}
+]
+const idxBoards=buildIndexBoards(idxSeries,['09:30','09:31','09:32'])
+assert.deepEqual(idxBoards['09:31'].indices,[[101,1,1],[198,-2,-1],[303,3,1],[396,-4,-1]])
+assert.equal(idxBoards['09:31'].amount,6)
+assert.equal(idxBoards['09:31'].yesterday,3.5)
+assert.equal(idxBoards['09:30'].yesterday,1.4)
+assert.equal(idxBoards['09:32'],undefined)
 for(const t of ['09:29','11:30','11:59','12:59','15:00','20:00']){
  const clock=beijing(Date.parse('2026-12-21T'+t+':00+08:00'))
  assert.equal(clock.active,false)

@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import {fillHistory} from './history.mjs'
+import {fillHistory,fillBoards} from './history.mjs'
 import {beijing,compute,live,moneyFrame} from '../site/market.mjs'
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'))
 const save=(f,d)=>fs.writeFileSync(f,JSON.stringify(d))
@@ -18,6 +18,7 @@ async function update(){
   const archive=read(file),detail=fs.existsSync(detailFile)?read(detailFile):{bars:state.bars}
   archive.details=true
   try{await fillHistory(groups,state,archive,detail)}catch(err){console.warn('分钟补录失败',err.message)}
+  try{await fillBoards(state,detail)}catch(err){console.warn('指数回放补录失败',err.message)}
   save(detailFile,detail);save(file,archive)
   return
  }
@@ -37,6 +38,7 @@ async function update(){
  Object.assign(archive.flows,moneyFrame(groups,state))
  days[state.day]=result.dayEntry
  try{await fillHistory(groups,state,archive,detail)}catch(err){console.warn('分钟补录失败',err.message)}
+ try{await fillBoards(state,detail)}catch(err){console.warn('指数回放补录失败',err.message)}
  save(detailFile,detail)
  save(file,archive);save('feed/days.json',days);save('feed/state.json',state)
  console.log('Snapshot',state.day,state.time,result.covered)
