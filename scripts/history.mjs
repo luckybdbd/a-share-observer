@@ -44,7 +44,7 @@ export async function fillHistory(groups,state,archive,detail){
  async function worker(){
   while(queue.length&&Date.now()<deadline&&failed<8){
    const clock=beijing()
-   if(clock.day!==state.day||(!clock.active&&!clock.closing))return
+   if(clock.day!==state.day||(!clock.active&&!clock.closing&&!clock.lunch))return
    const c=queue.shift(),sym=(c.startsWith('92')?'bj':c.startsWith('6')?'sh':'sz')+c
    try{
     const r=await fetch('https://web.ifzq.gtimg.cn/appstock/app/minute/query?code='+sym,{signal:AbortSignal.timeout(5500)})

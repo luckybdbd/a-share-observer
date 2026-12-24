@@ -11,7 +11,17 @@ async function update(){
  if(!clock.active&&!settle)return
  if(clock.closing&&seed.day===clock.day&&seed.time==='15:00')return
  const state=await live(seed,clock,settle)
- if(state.day+' '+state.time<=seed.day+' '+seed.time)return
+ const stamp=state.day+' '+state.time,previous=seed.day+' '+seed.time
+ if(stamp===previous){
+  const file='feed/archive/'+state.day+'.json',detailFile='feed/archive/detail-'+state.day+'.json'
+  if(!fs.existsSync(file))return
+  const archive=read(file),detail=fs.existsSync(detailFile)?read(detailFile):{bars:state.bars}
+  archive.details=true
+  try{await fillHistory(groups,state,archive,detail)}catch(err){console.warn('分钟补录失败',err.message)}
+  save(detailFile,detail);save(file,archive)
+  return
+ }
+ if(stamp<previous)return
  try{state.money=await fetchMoney(state,settle)}catch(err){console.warn('资金快照未更新',err.message)}
  if(!settle&&!beijing().active)return
  const result=compute(groups,state)
