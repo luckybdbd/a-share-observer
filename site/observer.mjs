@@ -463,11 +463,11 @@ export function boardCards(board,cash){
   const ths=board?.ths
   const [up,down,n]=ths?.market||[],flat=n-up-down
   const flow=ths?.mainNet!=null?{time:ths.time,net:ths.mainNet}:null
-  const breadth=n?'<div class="breadth"><span>涨跌平<small>同花顺</small></span><div><span>跌 '+down+'</span><span>平 '+flat+'</span><span>涨 '+up+'</span></div><div class="rail"><i style="flex:'+down+'"></i><i style="flex:'+flat+'"></i><i style="flex:'+up+'"></i></div></div>':'<div class="breadth">涨跌平　—</div>'
+  const breadth=n?'<div class="breadth"><span>涨跌平</span><div><span>跌 '+down+'</span><span>平 '+flat+'</span><span>涨 '+up+'</span></div><div class="rail"><i style="flex:'+down+'"></i><i style="flex:'+flat+'"></i><i style="flex:'+up+'"></i></div></div>':'<div class="breadth">涨跌平　—</div>'
   const amt=ths?.amount??null,yday=ths?.yesterday??board?.yesterday
   const diff=amt!=null&&yday!=null?amt-yday:null
   const tone=diff>0?'up':diff<0?'down':diff===0?'flat':'none'
-  return indices+'<div class="fund-card"><span>主力净流入</span><b>'+metric(flow?.net,' 亿')+'</b><small>同花顺沪深 '+(flow?.time||'暂无')+'</small></div><div class="amount"><span>沪深成交额<small>同花顺</small></span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em class="amount-diff '+tone+'" style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
+  return indices+'<div class="fund-card"><span>主力净流入</span><b>'+metric(flow?.net,' 亿')+'</b></div><div class="amount"><span>沪深成交额</span><b>'+(amt==null?'—':amt.toFixed(1))+' 亿</b><small>较昨同期 <em class="amount-diff '+tone+'" style="color:'+color(diff)+'">'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+' 亿')+'</em></small></div>'+breadth
 }
 let stockKey=5,stockDir=-1
 function stocksTable(group,snap){

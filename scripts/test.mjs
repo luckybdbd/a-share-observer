@@ -97,10 +97,10 @@ const expectedTemp=groups.reduce((sum,g)=>sum+100*Object.values(currentStages[g.
 assert(rankHtml.includes('市场温度</span><b style="color:#'))
 assert(rankHtml.includes('>'+expectedTemp.toFixed(1)+'%</b><small>扩散率 · '+groups.length+' 组等权'))
 console.log('Temperature',expectedTemp.toFixed(1),groups.length)
-if(seed.board?.ths?.mainNet!=null)assert(rankHtml.includes('同花顺沪深'))
+if(seed.board?.ths?.mainNet!=null)assert(!rankHtml.includes('同花顺')&&rankHtml.includes('较昨同期'))
 const thsSample={indices:[],ths:{time:'11:30',market:[2200,1600,4000],mainNet:12.34,amount:1234.5,yesterday:1200}}
 const amountUp=observerModule.boardCards(thsSample,{source:'新浪',time:'11:30',net:9})
-assert(amountUp.includes('同花顺沪深 11:30')&&amountUp.includes('沪深成交额<small>同花顺'))
+assert(!amountUp.includes('同花顺')&&amountUp.includes('主力净流入</span><b')&&amountUp.includes('沪深成交额</span><b'))
 assert(amountUp.includes('class="amount-diff up" style="color:#c53b35"')&&amountUp.includes('+34.5 亿'))
 assert(!amountUp.includes('新浪主力')&&!amountUp.includes('腾讯'))
 const amountDown=observerModule.boardCards({...thsSample,ths:{...thsSample.ths,amount:1100}},null)
@@ -108,7 +108,7 @@ assert(amountDown.includes('class="amount-diff down" style="color:#07815b"')&&am
 const amountFlat=observerModule.boardCards({...thsSample,ths:{...thsSample.ths,amount:1200}},null)
 assert(amountFlat.includes('class="amount-diff flat" style="color:#687479"')&&amountFlat.includes('0.0 亿'))
 const noThs=observerModule.boardCards({indices:[]},{source:'新浪',time:'11:30',net:9,market:[1,2,3]})
-assert(noThs.includes('同花顺沪深 暂无')&&!noThs.includes('新浪')&&!noThs.includes('腾讯'))
+assert(!noThs.includes('同花顺')&&!noThs.includes('新浪')&&!noThs.includes('腾讯'))
 assert(el('#dnote').textContent.includes('大盘同花顺')&&!el('#dnote').textContent.includes('新浪'))
 for(const event of rankHtml.split('<div class="devents">')[1].split('</div>').filter(s=>s.includes('data-id='))){
  assert.match(event.replace(/<[^>]+>/g,''),/15分钟[+-]\d+\.\d{2}%$/)
