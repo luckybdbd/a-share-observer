@@ -46,6 +46,7 @@ jobs:
               exit 0
             fi
           else
+            node scripts/update.mjs --update --lunch || echo 'Live refresh unavailable; publishing the current feed snapshot.'
             node scripts/update.mjs
           fi
           node scripts/test.mjs

@@ -89,6 +89,18 @@ assert(rankHtml.includes('市场温度</span><b style="color:#'))
 assert(rankHtml.includes('>'+expectedTemp.toFixed(1)+'%</b><small>扩散率 · '+groups.length+' 组等权'))
 console.log('Temperature',expectedTemp.toFixed(1),groups.length)
 if(seed.board?.ths?.mainNet!=null)assert(rankHtml.includes('同花顺沪深'))
+const thsSample={indices:[],ths:{time:'11:30',market:[2200,1600,4000],mainNet:12.34,amount:1234.5,yesterday:1200}}
+const amountUp=observerModule.boardCards(thsSample,{source:'新浪',time:'11:30',net:9})
+assert(amountUp.includes('同花顺沪深 11:30')&&amountUp.includes('沪深成交额<small>同花顺'))
+assert(amountUp.includes('class="amount-diff up" style="color:#c53b35"')&&amountUp.includes('+34.5 亿'))
+assert(!amountUp.includes('新浪主力')&&!amountUp.includes('腾讯'))
+const amountDown=observerModule.boardCards({...thsSample,ths:{...thsSample.ths,amount:1100}},null)
+assert(amountDown.includes('class="amount-diff down" style="color:#07815b"')&&amountDown.includes('-100.0 亿'))
+const amountFlat=observerModule.boardCards({...thsSample,ths:{...thsSample.ths,amount:1200}},null)
+assert(amountFlat.includes('class="amount-diff flat" style="color:#687479"')&&amountFlat.includes('0.0 亿'))
+const noThs=observerModule.boardCards({indices:[]},{source:'新浪',time:'11:30',net:9,market:[1,2,3]})
+assert(noThs.includes('同花顺沪深 暂无')&&!noThs.includes('新浪')&&!noThs.includes('腾讯'))
+assert(el('#dnote').textContent.includes('大盘同花顺')&&!el('#dnote').textContent.includes('新浪'))
 for(const event of rankHtml.split('<div class="devents">')[1].split('</div>').filter(s=>s.includes('data-id='))){
  assert.match(event.replace(/<[^>]+>/g,''),/15分钟[+-]\d+\.\d{2}%$/)
 }
@@ -199,23 +211,23 @@ await tick()
 assert.equal(calls,0)
 time='09:30';await tick()
 assert(el('#dstatus').textContent.includes('2030-01-07 09:30'),el('#dstatus').textContent)
-assert(el('#dnote').textContent.includes('新浪 09:30'))
+assert(el('#dnote').textContent.includes('分组资金 09:30'))
 assert(el('#dmain').innerHTML.includes('17.31'))
 const first=calls
 time='09:30';await tick();assert.equal(calls,first)
 time='09:31';await tick()
 assert(el('#dmain').innerHTML.includes('19.82'))
-assert(el('#dnote').textContent.includes('新浪 09:31'))
+assert(el('#dnote').textContent.includes('分组资金 09:31'))
 failMoney=true;time='09:32';await tick()
 assert(el('#dstatus').textContent.includes('资金直连未更新'))
-assert(el('#dnote').textContent.includes('新浪 09:31'))
+assert(el('#dnote').textContent.includes('分组资金 09:31'))
 failMoney=false
 const beforePause=calls
 time='09:40';document.hidden=true;await tick();assert.equal(calls,beforePause)
 document.hidden=false;el('.dbar select').value=seed.day;await tick();assert.equal(calls,beforePause)
 el('.dbar select').value='';time='09:45';await tick()
 assert(el('#dmain').innerHTML.includes('共振按同窗变化'))
-assert(el('#dnote').textContent.includes('新浪 09:45'))
+assert(el('#dnote').textContent.includes('分组资金 09:45'))
 const beforeLunch=calls
 time='11:30';await tick();time='12:59';await tick();assert.equal(calls,beforeLunch)
 time='11:41'
@@ -225,7 +237,7 @@ assert(el('#dstatus').textContent.includes('2030-01-07 11:30'),el('#dstatus').te
 const settled=calls
 time='12:30';await tick();assert.equal(calls,settled);await resume();assert.equal(calls,settled+3)
 time='13:00';await tick()
-assert(el('#dnote').textContent.includes('新浪 13:00'))
+assert(el('#dnote').textContent.includes('分组资金 13:00'))
 assert(el('#dstatus').textContent.includes('2030-01-07 13:00'))
 // Phone locked during trading, then foregrounded. Keep morning history.
 document.hidden=true
@@ -233,7 +245,7 @@ const locked=calls
 time='13:06';await tick();assert.equal(calls,locked)
 document.hidden=false;await resume()
 assert(el('#dstatus').textContent.includes('2030-01-07 13:06'))
-assert(el('#dnote').textContent.includes('新浪 13:06'))
+assert(el('#dnote').textContent.includes('分组资金 13:06'))
 assert(el('#dnote').textContent.includes('7 个时点'),el('#dnote').textContent)
 time='13:07';await tick()
 assert(el('#dstatus').textContent.includes('2030-01-07 13:07'))

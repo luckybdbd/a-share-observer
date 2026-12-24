@@ -113,9 +113,14 @@ async function priorTape(symbol,base){
 }
 // Parse quote wrappers as data. Never execute provider JavaScript.
 const thsCodes=['1A0001','399001']
+const thsHeaders={
+ 'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+ Referer:'https://stockpage.10jqka.com.cn/',
+ Accept:'*/*'
+}
 async function thsQuote(path){
- const res=await fetch('https://d.10jqka.com.cn/v6/'+path+'.js',{cache:'no-store',signal:AbortSignal.timeout(4500)})
- if(!res.ok)throw Error('同花顺不可用')
+  const res=await fetch('https://d.10jqka.com.cn/v6/'+path+'.js',{cache:'no-store',headers:thsHeaders,signal:AbortSignal.timeout(4500)})
+  if(!res.ok)throw Error('同花顺不可用')
  const raw=await res.text()
  return JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1))
 }
