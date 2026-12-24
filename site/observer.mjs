@@ -1,6 +1,6 @@
 import {fetchMoney} from './money.mjs?v=21'
 import {beijing,stage as trendStage,compute,live,moneyFrame} from './market.mjs?v=26'
-import {mainChart,aiChart,pairPlot} from './plots.mjs?v=21'
+import {mainChart,aiChart,pairPlot} from './plots.mjs?v=22'
 const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}

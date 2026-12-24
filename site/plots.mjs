@@ -99,7 +99,7 @@ export function pairPlot(g,samples,t){
   let path='',dots=''
   samples.forEach(({k},i)=>{
    const prev=samples[i-1]?.k
-   const join=i&&samples[i-1].identity===samples[i].identity&&(k<='11:30')===(prev<='11:30')&&x(k)-x(prev)<=32
+   const join=i&&samples[i-1].identity===samples[i].identity&&x(k)-x(prev)<=32
    path+=(join?'L':'M')+x(k).toFixed(1)+' '+y(values[i]).toFixed(1)
    dots+='<circle cx="'+x(k)+'" cy="'+y(values[i])+'" fill="'+c+'" r="'+(k===t?2:0.45)+'"><title>'+k+' · 扩散率 '+fmt(a[i])+' · 多占比 '+fmt(b[i])+'</title></circle>'
   })

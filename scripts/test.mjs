@@ -1,5 +1,6 @@
 import {tradingMinutes,rebuild} from './history.mjs'
 import {summarizeTHS,beijing,stage,compute,live,strength,trailing,maGap} from '../site/market.mjs'
+import {pairPlot} from '../site/plots.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'))
@@ -27,6 +28,18 @@ assert.equal(trailing(120,Array(30).fill(100),30),20)
 assert.equal(trailing(120,[100],30),null)
 assert(!groups.some(g=>g.id==='defense'||g.name==='军工'))
 assert.deepEqual(new Set(groups.flatMap(g=>g.codes)),new Set(Object.keys(seed.bars)))
+const pairSamples=[
+ {k:'11:29',identity:0,value:60,bull:30,total:50,reliable:true},
+ {k:'11:30',identity:0,value:60,bull:30,total:50,reliable:true},
+ {k:'13:00',identity:0,value:72,bull:34,total:50,reliable:true},
+ {k:'13:01',identity:0,value:72,bull:34,total:50,reliable:true},
+]
+const pairSegments=(samples,t='13:01')=>[...pairPlot({name:'午休连线测试'},samples,t).matchAll(/<path fill="none"[^>]* d="([^"]+)"/g)].map(m=>m[1])
+const noonPaths=pairSegments(pairSamples)
+assert.equal(noonPaths.length,2)
+for(const d of noonPaths)assert.equal((d.match(/M/g)||[]).length,1,'午休压缩到同一刻度后应连续连接')
+for(const d of pairSegments(pairSamples.map((s,i)=>i>=2?{...s,identity:1}:s)))assert.equal((d.match(/M/g)||[]).length,2,'样本口径变化仍应断开')
+for(const d of pairSegments(pairSamples.map((s,i)=>i===2?{...s,k:'13:20'}:i===3?{...s,k:'13:21'}:s),'13:21'))assert.equal((d.match(/M/g)||[]).length,2,'实际采样缺口仍应断开')
 const snap=compute(groups,seed)
 assert.equal(Object.keys(snap.frame).length,groups.length)
 for(const g of groups){
