@@ -27,8 +27,7 @@ document.addEventListener('click', event => {
  link.download = stampedPoolDownloadName(link.dataset.downloadBase || link.download || 'download')
 }, true)
 const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
-// 分时图把午休压缩到同一刻度；窗口和轮动尾迹也按这条交易分钟轴计算。
-const tradeMinute=t=>{const m=min(t);return m>=780?m-90:m}
+const session=t=>t<='11:30'?1:t>='13:00'?2:0
 const signed=n=>n==null?'—':(n>0?'+':'')+n.toFixed(2)
 const color=n=>n>0?'#c53b35':n<0?'#07815b':'#687479'
 function temperatureColor(n){
@@ -56,7 +55,7 @@ root.innerHTML=`
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
 <label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
-<p>5/15/30 分钟窗口按交易分钟连续计时，午休压缩为同一刻度、不强制重置；窗口基线取端点附近最近的可比快照，容差分别为 ±2、±3、±6 分钟。状态优先级：数据缺失 → 加速退潮（所选窗口下降达阈值且较盘中高点回落至少 15 个百分点）→ 短时退潮（所选窗口下降达阈值）→ 高位退潮（日内扩散率曾达 60% 且回落至少 15 个百分点）→ 待比较（没有同口径窗口基线）→ 收缩（窗口变化小于 0）→ 扩散（大于 0）→ 持平（等于 0）。高点仅取已采集的同口径快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。轨迹与事件优先使用共享分钟记录，本机实时观测补充尚未发布的时点。腾讯分钟价重建的历史中，未采集的资金显示为缺失。回放的大盘指数和成交额按存档分钟重现；未采集同花顺快照的分钟，主力净流入和涨跌平显示—。</div></details></div>
+<p>5/15/30 分钟窗口只在同一交易时段（上午或下午）内计算，午休前后不比较，休盘时间不计入；窗口基线取端点附近最近的同口径快照，容差分别为 ±2、±3、±6 分钟。状态优先级：数据缺失 → 加速退潮（所选窗口下降达阈值且较盘中高点回落至少 15 个百分点）→ 短时退潮（所选窗口下降达阈值）→ 高位退潮（日内扩散率曾达 60% 且回落至少 15 个百分点）→ 待比较（没有同口径窗口基线）→ 收缩（窗口变化小于 0）→ 扩散（大于 0）→ 持平（等于 0）。高点仅取已采集的同口径快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。轨迹与事件优先使用共享分钟记录，本机实时观测补充尚未发布的时点。腾讯分钟价重建的历史中，未采集的资金显示为缺失。回放的大盘指数和成交额按存档分钟重现；未采集同花顺快照的分钟，主力净流入和涨跌平显示—。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
 <span id="dnote"></span></div>
@@ -208,22 +207,23 @@ async function poll(force=false){
  }finally{fetching=false;paintClock()}
 }
 function prior(keys,t,w,tolerance=2){
- const target=tradeMinute(t)-w
+ const target=min(t)-w
  let best=null,bestGap=Infinity
  for(const k of keys){
   if(k>t)break
-  const gap=Math.abs(tradeMinute(k)-target)
+  if(session(k)!==session(t))continue
+  const gap=Math.abs(min(k)-target)
   if(gap<=tolerance&&(gap<bestGap||(gap===bestGap&&k>best))){best=k;bestGap=gap}
  }
  return best
 }
 export function windowBaseline(samples,t,w,identity){
- const tolerance=Math.max(2,Math.ceil(w/5)),now=tradeMinute(t)
+ const tolerance=Math.max(2,Math.ceil(w/5)),now=min(t)
  let best=null,bestGap=Infinity
  for(let i=samples.length-1;i>=0;i--){
   const p=samples[i]
-  if(p.k>=t||!p.reliable||p.identity!==identity)continue
-  const gap=Math.abs(now-tradeMinute(p.k)-w)
+  if(p.k>=t||!p.reliable||p.identity!==identity||session(p.k)!==session(t))continue
+  const gap=Math.abs(now-min(p.k)-w)
   if(gap<=tolerance&&gap<bestGap){best=p;bestGap=gap}
  }
  return best
@@ -367,7 +367,7 @@ function draw(refresh=false){
  .sort((a,b)=>Number(a===focus)-Number(b===focus)).map(r=>{
  const v=matrix?r.score:r.diff
  const a=x(r.pct),b=y(v),c=color(r.flow??v)
- const path=times.slice(0,index+1).filter(k=>tradeMinute(t)-tradeMinute(k)<=30).map(k=>{
+ const path=times.slice(0,index+1).filter(k=>session(k)===session(t)&&min(t)-min(k)<=30).map(k=>{
  const p=frames[k][r.g.id],q=frames[prior(times,k,win)]?.[r.g.id]
  const z=matrix?p?.[3]:p&&q&&p[2]===q[2]?p[0]-q[0]:null
  return z==null?'':x(p[0])+','+y(z)
