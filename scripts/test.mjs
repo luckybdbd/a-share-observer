@@ -39,6 +39,10 @@ assert.equal(strength(0,0,0,1,1),-100)
 assert.equal(trailing(120,Array(30).fill(100),30),20)
 assert.equal(trailing(120,[100],30),null)
 assert(!groups.some(g=>g.id==='defense'||g.name==='军工'))
+assert.deepEqual(groups.find(g=>g.name==='网络安全').codes.filter(c=>['300229','300674'].includes(c)),['300229','300674'])
+assert(groups.find(g=>g.name==='网络安全').codes.length===41)
+assert(groups.find(g=>g.name==='金属矿业').codes.includes('600366'))
+assert(groups.find(g=>g.name==='金属矿业').codes.length===40)
 assert.deepEqual(new Set(groups.flatMap(g=>g.codes)),new Set(Object.keys(seed.bars)))
 const pairSamples=[
  {k:'11:29',identity:0,value:60,bull:30,total:50,reliable:true},
