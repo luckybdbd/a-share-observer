@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import {fillHistory,fillBoards} from './history.mjs'
+import {writeSplitDetail} from './detail.mjs'
 import {beijing,compute,live,moneyFrame} from '../site/market.mjs'
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'))
 const save=(f,d)=>fs.writeFileSync(f,JSON.stringify(d))
@@ -19,7 +20,9 @@ async function update(){
   archive.details=true
   try{await fillHistory(groups,state,archive,detail)}catch(err){console.warn('分钟补录失败',err.message)}
   try{await fillBoards(state,detail)}catch(err){console.warn('指数回放补录失败',err.message)}
+  archive.boards=detail.boards
   save(detailFile,detail);save(file,archive)
+  writeSplitDetail('feed/archive',state.day,detail)
   return
  }
  if(stamp<previous)return
@@ -39,8 +42,10 @@ async function update(){
  days[state.day]=result.dayEntry
  try{await fillHistory(groups,state,archive,detail)}catch(err){console.warn('分钟补录失败',err.message)}
  try{await fillBoards(state,detail)}catch(err){console.warn('指数回放补录失败',err.message)}
+ archive.boards=detail.boards
  save(detailFile,detail)
  save(file,archive);save('feed/days.json',days);save('feed/state.json',state)
+ writeSplitDetail('feed/archive',state.day,detail)
  console.log('Snapshot',state.day,state.time,result.covered)
 }
 if(process.argv.includes('--update')){

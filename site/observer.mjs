@@ -48,7 +48,12 @@ let tideLimit=Number(store.getItem('desk-tide-limit'))||10
 let frames={},flows={},times=[],day='',win=15,index=0,timer,request=0,selected='',sound=false,ctx
 const alerted=new Map()
 root.className='shell'
-const recorded=new Map(),details=new Map()
+const recorded=new Map(),details=new Map(),minutes=new Map(),minuteLoading=new Set(),minuteErrors=new Set()
+function forgetDetails(date){
+ details.delete(date)
+ for(const k of [...minutes.keys()])if(k.startsWith(date+' '))minutes.delete(k)
+ for(const k of [...minuteErrors])if(k.startsWith(date+' '))minuteErrors.delete(k)
+}
 root.innerHTML=`
 <div class="dhead"><div class="wordmark" title="A-Share-Observer"><img src="mark.svg?v=23" width="30" height="30" alt=""><b>侦察</b><span>A股爆破实验室</span></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，页面在前台每 60 秒尝试直取腾讯、同花顺及新浪数据。新浪资金时间为采集对应的行情分钟，非交易所时间戳。午休和收盘停止轮询，打开或恢复页面时，缺少当次休盘快照会补取一次。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。涨跌平和主力净流入使用同花顺上证指数、深证成指的当前分钟快照，同花顺快照缺失时显示“—”，不再回退新浪或腾讯。全市场成交额实时取腾讯上证指数与深证成指成交额合计（沪深两市），较昨同期对照上一交易日同一分钟，收盘后比较全天；增加为红色、减少为绿色、相同为灰色。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，统计范围可能和 App 首页不同。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
@@ -85,7 +90,7 @@ async function download(){
  if(cloud&&cloud.day+' '+cloud.time>state.day+' '+state.time)return
  cloud=state
  days={...days,...index}
- if(Object.keys(archive.frames||{}).length!==Object.keys(remote[state.day]?.frames||{}).length)details.delete(state.day)
+  if(Object.keys(archive.frames||{}).length!==Object.keys(remote[state.day]?.frames||{}).length)forgetDetails(state.day)
  remote[state.day]=archive
  remoteAt=Date.now()
  menu()
@@ -344,7 +349,7 @@ function draw(refresh=false){
  $('#dtime').textContent=t
  const cn=beijing(),valid=latest
  const cash=snap?.money?.day===day?snap.money:null
- const board=snap?.board??null
+  const board=snap?.board??remote[day]?.boards?.[t]??details.get(day)?.boards?.[t]??null
  const age=cn.day===day?min(cn.time)-min(t):Infinity
  const staleFunds=live&&cn.active&&(!cash||min(t)-min(cash.time)>3)
  const warning=live&&(staleFunds||day!==cn.day||cn.active&&age>3||cn.closing&&t<'15:00'||feedMessage.includes('未更新'))
@@ -435,24 +440,38 @@ function draw(refresh=false){
  for(const [k,v] of kept)if($(k)&&(same||k!=='.dstock'))$(k).scrollTop=v
 }
 function snapshot(date,time){
- const local=recorded.get(date+' '+time)
- if(local)return local
- if(!remote[date]?.details)return null
- if(!details.has(date)){
-  details.set(date,null)
-  read('archive/detail-'+date).then(data=>{
-   details.set(date,data)
-   if(day===date)draw(true)
-  }).catch(()=>details.delete(date))
- }
- const data=details.get(date),saved=data?.snapshots?.[time]
- if(saved)return {...saved,bars:data.bars,day:date,time}
- const prices=data?.prices?.[time]
- if(!prices)return null
- const stocks=Object.fromEntries(Object.entries(prices).map(([c,p])=>[c,[data.names[c],p,data.prev?.[c]>0?+((p/data.prev[c]-1)*100).toFixed(2):null]]))
- const amounts=data.amounts?.[time]
- const volumes=amounts?Object.fromEntries(Object.entries(amounts).map(([c,v])=>[c,v/1e8])):undefined
- return {day:date,time,stocks,volumes,board:data.boards?.[time],bars:data.bars,partial:true}
+  const local=recorded.get(date+' '+time)
+  if(local)return local
+  if(!remote[date]?.details)return null
+  if(!details.has(date)){
+   details.set(date,null)
+   read('archive/detail-index-'+date).then(data=>{
+    details.set(date,data)
+    if(day===date)draw(true)
+   }).catch(()=>details.delete(date))
+   return null
+  }
+  const data=details.get(date)
+  if(!data)return null
+  const key=date+' '+time
+  const minute=minutes.get(key)
+  if(!minute){
+   if(!minuteErrors.has(key)&&!minuteLoading.has(key)){
+    minuteLoading.add(key)
+    read('archive/detail-'+date+'/'+time.replace(':','-')).then(data=>{
+     minutes.set(key,data);minuteLoading.delete(key)
+     if(day===date&&times[index]===time)draw(true)
+    }).catch(()=>{minuteLoading.delete(key);minuteErrors.add(key)})
+   }
+   return null
+  }
+  if(minute.snapshot)return {...minute.snapshot,bars:data.bars,day:date,time}
+  const prices=minute.prices
+  if(!prices)return null
+  const stocks=Object.fromEntries(Object.entries(prices).map(([c,p])=>[c,[data.names[c],p,data.prev?.[c]>0?+((p/data.prev[c]-1)*100).toFixed(2):null]]))
+  const amounts=minute.amounts
+  const volumes=amounts?Object.fromEntries(Object.entries(amounts).map(([c,v])=>[c,v/1e8])):undefined
+  return {day:date,time,stocks,volumes,board:data.boards?.[time],bars:data.bars,partial:true}
 }
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function boardCards(board,cash){
@@ -496,7 +515,9 @@ function stocksTable(group,snap){
  const yi=v=>Number.isFinite(v)?v.toFixed(2):'—'
  const rows=items.map(([code,name,price,pct,stage,gap,ratio,turn,totalCap,floatCap,amount,net,r10,r30])=>
   `<tr><td>${code}</td><td title="${stage}">${esc(name)}</td><td style="color:${color(pct)}">${price?.toFixed(2)??'—'}</td><td>${rate(pct)}</td><td class="phase" data-stage="${stage}">${stage}</td><td>${rate(gap)}</td><td>${ratio?.toFixed(2)??'—'}</td><td>${turn==null?'—':turn.toFixed(2)+'%'}</td><td>${yi(totalCap)}</td><td>${yi(floatCap)}</td><td>${yi(amount)}</td><td>${metric(net)}</td><td>${rate(r10)}</td><td>${rate(r30)}</td></tr>`).join('')
- return '<b>'+g.name+' · 成分股</b>　<small>'+(report?'共 '+items.length+' 只'+(snap.partial?' · 腾讯分时价，未存字段显示 —':''):details.get(day)===null?'正在加载明细…':'历史未存可比个股明细')+'</small><div class="dstock"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+ const key=day+' '+times[index],detailState=details.get(day)
+ const waiting=detailState===null||(detailState&&!minutes.has(key)&&!minuteErrors.has(key))
+ return '<b>'+g.name+' · 成分股</b>　<small>'+(report?'共 '+items.length+' 只'+(snap.partial?' · 腾讯分时价，未存字段显示 —':''):waiting?'正在加载明细…':'历史未存可比个股明细')+'</small><div class="dstock"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
 }
 root.onclick=e=>{
  const b=e.target.closest('button')

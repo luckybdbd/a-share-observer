@@ -1,4 +1,5 @@
 import {tradingMinutes,rebuild,buildIndexBoards} from './history.mjs'
+import {writeSplitDetail} from './detail.mjs'
 import {summarizeTHS,beijing,stage,compute,live,strength,trailing,maGap} from '../site/market.mjs'
 import {pairPlot} from '../site/plots.mjs'
 import assert from 'node:assert/strict'
@@ -23,6 +24,15 @@ assert.equal(idxBoards['09:31'].amount,6)
 assert.equal(idxBoards['09:31'].yesterday,3.5)
 assert.equal(idxBoards['09:30'].yesterday,1.4)
 assert.equal(idxBoards['09:32'],undefined)
+const splitRoot=fs.mkdtempSync('tmp-detail-')
+const splitCount=writeSplitDetail(splitRoot+'/archive','2026-12-30',{
+ bars:{'000001':[1,2]},names:{'000001':'测试'},prev:{'000001':1},boards:{'09:30':{indices:[],amount:1}},
+ prices:{'09:30':{'000001':10}},amounts:{'09:30':{'000001':100}},snapshots:{}
+})
+assert.equal(splitCount,1)
+assert.equal(json(splitRoot+'/archive/detail-index-2026-12-30.json').boards['09:30'].amount,1)
+assert.deepEqual(json(splitRoot+'/archive/detail-2026-12-30/09-30.json'),{prices:{'000001':10},amounts:{'000001':100}})
+fs.rmSync(splitRoot,{recursive:true,force:true})
 for(const t of ['09:29','11:30','11:59','12:59','15:00','20:00']){
  const clock=beijing(Date.parse('2026-12-21T'+t+':00+08:00'))
  assert.equal(clock.active,false)
