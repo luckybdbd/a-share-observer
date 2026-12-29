@@ -217,7 +217,7 @@ console.log('Trading hours, MA phases, data, ranking and replay passed.')
 
 // Drive the real page timer across a new trading day with local provider fixtures.
 const realNow=Date.now
-let time='09:29',calls=0,failMoney=false
+let time='09:29',calls=0,failMoney=false,hangPoll=false
 Date.now=()=>Date.parse('2030-01-07T'+time+':00+08:00')
 const symbols=Object.keys(seed.bars).map(c=>(c.startsWith('92')?'bj':c.startsWith('6')?'sh':'sz')+c)
 const sampleSymbols=[...new Set([...symbols,...Array.from({length:5300},(_,i)=>'sh60'+String(i).padStart(4,'0'))])].slice(0,5100)
@@ -226,6 +226,7 @@ for(let i=0;i<4000;i++)sampleSymbols.push('sz00'+String(i).padStart(4,'0'))
 const moneySymbols=[...new Set(sampleSymbols)].filter(k=>/^(sh(60[0153]|68[89])|sz(00[0-3]|30[012])|bj92\d)\d{3}$/.test(k)).slice(0,5100)
 globalThis.fetch=async url=>{
  calls++
+ if(hangPoll){hangPoll=false;return new Promise(()=>{})}
  if(!url.startsWith('https:'))return {ok:true,json:()=>json('site/'+url.split('?')[0])}
  if(url.includes('fqkline'))return {ok:true,json:()=>({data:{sh000001:{day:[[seed.base],[seed.day],['2030-01-07']]}}})}
  if(url.includes('MoneyFlow')){
@@ -286,6 +287,13 @@ assert(el('#dnote').textContent.includes('分组资金 13:06'))
 assert(el('#dnote').textContent.includes('7 个时点'),el('#dnote').textContent)
 time='13:07';await tick()
 assert(el('#dstatus').textContent.includes('2030-01-07 13:07'))
+time='13:08';hangPoll=true
+const stuck=tick()
+await new Promise(r=>setTimeout(r,20))
+assert.equal(el('#refresh').disabled,true,'挂起的刷新应锁住刷新按钮')
+time='13:54';await tick()
+assert(el('#dstatus').textContent.includes('2030-01-07 13:54'),'超过45秒的挂起刷新应自动解除并完成重试')
+assert.equal(el('#refresh').disabled,false)
 const afterLunch=calls
 time='15:00';await tick();assert.equal(calls,afterLunch)
 Date.now=realNow

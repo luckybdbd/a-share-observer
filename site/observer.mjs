@@ -5,7 +5,8 @@ const store={
  getItem(k){try{return localStorage.getItem('aso:'+k)}catch{return null}},
  setItem(k,v){try{localStorage.setItem('aso:'+k,v)}catch{}}
 }
-let groups,marketData,cloud,cache,days={},feedMessage='',lastPull=0,fetching=false,remoteAt=0
+let groups,marketData,cloud,cache,days={},feedMessage='',lastPull=0,fetching=false,remoteAt=0,pollRun=0,pollStartedAt=0
+const POLL_TIMEOUT=45000
 let remote={},memo={},auto=true
 const replayName=d=>'frames:'+d
 function readMemo(d){
@@ -55,7 +56,7 @@ function forgetDetails(date){
  for(const k of [...minuteErrors])if(k.startsWith(date+' '))minuteErrors.delete(k)
 }
 root.innerHTML=`
-<div class="dhead"><div class="wordmark" title="A-Share-Observer"><img src="mark.svg?v=23" width="30" height="30" alt=""><b>侦察</b><span>A股爆破实验室</span></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，页面在前台每 60 秒尝试直取腾讯、同花顺及新浪数据。新浪资金时间为采集对应的行情分钟，非交易所时间戳。午休和收盘停止轮询，打开或恢复页面时，缺少当次休盘快照会补取一次。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。涨跌平和主力净流入使用同花顺上证指数、深证成指的当前分钟快照，同花顺快照缺失时显示“—”，不再回退新浪或腾讯。全市场成交额实时取腾讯上证指数与深证成指成交额合计（沪深两市），较昨同期对照上一交易日同一分钟，收盘后比较全天；增加为红色、减少为绿色、相同为灰色。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，统计范围可能和 App 首页不同。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark" title="A-Share-Observer"><img src="mark.svg?v=23" width="30" height="30" alt=""><b>侦察</b><span>A股爆破实验室</span></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，页面在前台每 60 秒尝试直取腾讯、同花顺及新浪数据；一次刷新超过 45 秒未返回会自动解除卡住并在下一轮重试。新浪资金时间为采集对应的行情分钟，非交易所时间戳。午休和收盘停止轮询，打开或恢复页面时，缺少当次休盘快照会补取一次。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。涨跌平和主力净流入使用同花顺上证指数、深证成指的当前分钟快照，同花顺快照缺失时显示“—”，不再回退新浪或腾讯。全市场成交额实时取腾讯上证指数与深证成指成交额合计（沪深两市），较昨同期对照上一交易日同一分钟，收盘后比较全天；增加为红色、减少为绿色、相同为灰色。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，统计范围可能和 App 首页不同。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
@@ -166,19 +167,30 @@ async function resumeLive(){
   }else await poll(true)
  }finally{resuming=false}
 }
-async function poll(force=false){
- const cn=beijing()
+function recoverStuckPoll(){
+ if(!fetching||!pollStartedAt||Date.now()-pollStartedAt<=POLL_TIMEOUT)return
+ pollRun++;fetching=false;pollStartedAt=0;lastPull=0
+ feedMessage='响应超时 · 自动重试'
  paintClock()
- const closing=force&&(cn.closing||cn.lunch)
- if(fetching||select.value||(!cn.active&&!closing)||(!force&&(!auto||document.hidden||Date.now()-lastPull<59500)))return
- fetching=true;lastPull=Date.now();paintClock()
- try{
-  if(!groups)groups=await fetch('groups.json',{cache:'no-store'}).then(r=>r.json())
-  if(force||!cloud||Date.now()-remoteAt>300000)await download().catch(()=>{})
-  if(!cloud)throw Error('未取得基准快照')
-  const base=cache&&cache.day+' '+cache.time>cloud.day+' '+cloud.time?cache:cloud
-  const state=await live(base,cn,closing)
-  if(select.value||(!force&&(!auto||document.hidden)))return
+}
+async function poll(force=false){
+  const cn=beijing()
+  paintClock()
+  const closing=force&&(cn.closing||cn.lunch)
+  if(fetching||select.value||(!cn.active&&!closing)||(!force&&(!auto||document.hidden||Date.now()-lastPull<59500)))return
+  const run=++pollRun
+  fetching=true;pollStartedAt=lastPull=Date.now();paintClock()
+  const alive=()=>run===pollRun
+  try{
+   if(!groups)groups=await fetch('groups.json',{cache:'no-store'}).then(r=>r.json())
+   if(!alive())return
+   if(force||!cloud||Date.now()-remoteAt>300000)await download().catch(()=>{})
+   if(!alive())return
+   if(!cloud)throw Error('未取得基准快照')
+   const base=cache&&cache.day+' '+cache.time>cloud.day+' '+cloud.time?cache:cloud
+   const state=await live(base,cn,closing)
+   if(!alive())return
+   if(select.value||(!force&&(!auto||document.hidden)))return
   if(!state.board?.ths){
    // THS is not CORS-readable in the browser. Keep its latest same-day
    // server snapshot instead of switching the summary to Sina/Tencent.
@@ -191,25 +203,29 @@ async function poll(force=false){
    feedMessage='腾讯直连 · 资金读取中'
    present(state);menu()
   }
-  let fundsFailed=false
-  try{state.money=await fetchMoney(state,closing)}catch{fundsFailed=true}
-  if(fundsFailed&&Date.now()-remoteAt>60000&&beijing().active){
-   await download().catch(()=>{})
-   if(cloud.money?.day===state.day&&cloud.money.time<=state.time&&(!state.money||state.money.time<cloud.money.time))state.money=cloud.money
+   let fundsFailed=false
+   try{state.money=await fetchMoney(state,closing)}catch{fundsFailed=true}
+   if(!alive())return
+   if(fundsFailed&&Date.now()-remoteAt>60000&&beijing().active){
+    await download().catch(()=>{})
+    if(!alive())return
+    if(cloud.money?.day===state.day&&cloud.money.time<=state.time&&(!state.money||state.money.time<cloud.money.time))state.money=cloud.money
   }
   if((!closing&&!beijing().active)||select.value||(!auto&&!force))return
   if(cache&&state.day+' '+state.time<cache.day+' '+cache.time)throw Error('行情时间回退')
   feedMessage=(closing?'休盘快照':'腾讯直连')+(fundsFailed?' · 资金直连未更新':'')
   present(state,true);menu()
   store.setItem('latest',JSON.stringify(state))
- }catch(err){
-  feedMessage=err.message.includes('未开盘')?'等待开盘 · 60 秒后重试':'直连未更新 · 使用快照'
-  if(beijing().active&&Date.now()-remoteAt>60000)await download().catch(()=>{})
-  if(!select.value&&cloud&&(!cache||cloud.day+' '+cloud.time>cache.day+' '+cache.time))present(cloud)
+  }catch(err){
+   if(!alive())return
+   feedMessage=err.message.includes('未开盘')?'等待开盘 · 60 秒后重试':'直连未更新 · 使用快照'
+   if(beijing().active&&Date.now()-remoteAt>60000)await download().catch(()=>{})
+   if(!alive())return
+   if(!select.value&&cloud&&(!cache||cloud.day+' '+cloud.time>cache.day+' '+cache.time))present(cloud)
   else if(!select.value&&cache&&cloud?.money?.day===cache.day&&cloud.money.time<=cache.time&&(!cache.money||cloud.money.time>cache.money.time))present({...cache,money:cloud.money})
   else if(!select.value&&cache)present(cache)
   else if(!cache)$('#dstatus').textContent='数据源不可用，请刷新重试。'
- }finally{fetching=false;paintClock()}
+  }finally{if(alive()){fetching=false;pollStartedAt=0;paintClock()}}
 }
 function prior(keys,t,w,tolerance=2){
  const target=min(t)-w
@@ -609,5 +625,5 @@ if(typeof window!=='undefined'){
  window.addEventListener('pageshow',()=>{checkVersion();if(cache)resumeLive()})
  window.addEventListener('online',()=>{if(beijing().active)return resumeLive()})
 }
-setInterval(()=>poll(),5000)
+setInterval(()=>{recoverStuckPoll();return poll()},5000)
 boot()
