@@ -61,7 +61,7 @@ root.innerHTML=`
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
 <label>短时退潮阈值 <select id="tideLimit">${limits.map(n=>'<option '+(n===tideLimit?'selected':'')+'>'+n+'</option>').join('')}</select> 个百分点</label>
-<p>5/15/30 分钟窗口只在同一交易时段（上午或下午）内计算，午休前后不比较，休盘时间不计入；窗口基线取端点附近最近的同口径快照，容差分别为 ±2、±3、±6 分钟。状态优先级：数据缺失 → 加速退潮（所选窗口下降达阈值且较盘中高点回落至少 15 个百分点）→ 短时退潮（所选窗口下降达阈值）→ 高位退潮（日内扩散率曾达 60% 且回落至少 15 个百分点）→ 待比较（没有同口径窗口基线）→ 收缩（窗口变化小于 0）→ 扩散（大于 0）→ 持平（等于 0）。高点仅取已采集的同口径快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。轨迹与事件优先使用共享分钟记录，本机实时观测补充尚未发布的时点。腾讯分钟价重建的历史中，未采集的资金显示为缺失。回放的大盘指数和成交额按存档分钟重现；未采集同花顺快照的分钟，主力净流入和涨跌平显示—。</div></details></div>
+<p>5/15/30 分钟变化以 5 分钟为最小记录单位：09:35 起、下午 13:05 起每 5 分钟记录一条同口径扩散率变化，下午首条只比较 13:00→13:05，午休不产生记录；5 分钟取最近 1 条，15 分钟取最近 3 条相加，30 分钟取最近 6 条相加。非 5 分钟时点沿用最近完成的记录；开盘未凑齐对应条数前显示待比较，凑齐后全天切换不再各自寻找不同基线。状态优先级：数据缺失 → 加速退潮（所选窗口下降达阈值且较盘中高点回落至少 15 个百分点）→ 短时退潮（所选窗口下降达阈值）→ 高位退潮（日内扩散率曾达 60% 且回落至少 15 个百分点）→ 待比较（没有同口径窗口基线）→ 收缩（窗口变化小于 0）→ 扩散（大于 0）→ 持平（等于 0）。高点仅取已采集的同口径快照。</p>市场温度为各组扩散率的等权均值，仅计入当前时点数据有效的分组。45% 至 55% 显示灰色，低于 45% 显示绿色，高于 55% 显示红色，离中间区间越远颜色越深。改善指净转多强度为正。市场广度按有效行情统计。个人提醒仅存于浏览器。轨迹与事件优先使用共享分钟记录，本机实时观测补充尚未发布的时点。腾讯分钟价重建的历史中，未采集的资金显示为缺失。回放的大盘指数和成交额按存档分钟重现；未采集同花顺快照的分钟，主力净流入和涨跌平显示—。</div></details></div>
 <div class="dbar"><b>盘中回放</b><select aria-label="选择回放日"></select>
 <button id="dplay">播放</button><input type="range" min="0" value="0" aria-label="回放进度"><b id="dtime"></b>
 <span id="dnote"></span></div>
@@ -238,20 +238,33 @@ function prior(keys,t,w,tolerance=2){
  }
  return best
 }
-export function windowBaseline(samples,t,w,identity){
- const tolerance=Math.max(2,Math.ceil(w/5)),now=min(t)
- let best=null,bestGap=Infinity
- for(let i=samples.length-1;i>=0;i--){
-  const p=samples[i]
-  if(p.k>=t||!p.reliable||p.identity!==identity||session(p.k)!==session(t))continue
-  const gap=Math.abs(now-min(p.k)-w)
-  if(gap<=tolerance&&gap<bestGap){best=p;bestGap=gap}
+export function windowDeltas(samples){
+ const steps=[],out=new Map(),none={5:null,15:null,30:null}
+ let seen=null,prev=null
+ for(const p of samples){
+  const m=min(p.k),side=m>=570&&m<=690?1:m>=780&&m<=900?2:0
+  if(!side){seen=0;prev=null;out.set(p.k,{...none});continue}
+  if(side!==seen){seen=side;prev=null}
+  const checkpoint=m%5===0
+  if(checkpoint){
+   if(!p.reliable)prev=null
+   else{
+    if(prev&&prev.identity===p.identity&&m-min(prev.k)===5)steps.push({identity:p.identity,delta:p.value-prev.value})
+    prev=p
+   }
+  }
+  const sums={}
+  for(const w of [5,15,30]){
+   const n=w/5,arr=steps.slice(-n)
+   sums[w]=p.reliable&&arr.length===n&&arr.every(x=>x.identity===p.identity)?arr.reduce((a,x)=>a+x.delta,0):null
+  }
+  out.set(p.k,sums)
  }
- return best
+ return out
 }
 function diffusionSeries(id,keys,windowMinutes,threshold){
  const result=[],peaks=new Map()
- let lastAlert=-Infinity,segment=0,previous=0,signatureSeen=''
+ let segment=0,previous=0,signatureSeen=''
  for(const k of keys){
   const data=frames[k][id]
   if(!data)continue
@@ -262,25 +275,29 @@ function diffusionSeries(id,keys,windowMinutes,threshold){
   const reliable=total>0&&Number.isInteger(bull)&&Number.isInteger(candidates)&&bull>=0&&candidates>=0&&included<=total
   const value=reliable?100*included/total:null
   if(previous!==total||(signature&&signatureSeen&&signature!==signatureSeen)){
-   segment++;lastAlert=-Infinity;signatureSeen=''
+   segment++;signatureSeen=''
   }
   previous=total
   if(signature)signatureSeen=signature
   const identity=segment
-  let peak=peaks.get(identity),delta=null,drop=null
+  let peak=peaks.get(identity),drop=null
   if(reliable){
-   const old=windowBaseline(result,k,windowMinutes,identity)
-   if(old)delta=value-old.value
    if(peak)drop=value-Math.max(peak.value,value)
    if(!peak||peak.value<value){peak={value,k};peaks.set(identity,peak)}
   }
+  result.push({k,value,bull,candidates,included,total,identity,reliable,peak,drop})
+ }
+ const deltas=windowDeltas(result)
+ let lastAlert=-Infinity
+ for(let i=0;i<result.length;i++){
+  const p=result[i],delta=deltas.get(p.k)?.[windowMinutes]??null
   const fast=delta!=null&&delta<=-threshold+1e-8
-  const deep=drop!=null&&peak.value>=60&&drop<=-15+1e-8
+  const deep=p.drop!=null&&p.peak.value>=60&&p.drop<=-15+1e-8
   const flag=fast||deep
-  const alert=flag&&!result.at(-1)?.flag&&min(k)-lastAlert>=10
-  if(alert)lastAlert=min(k)
-  result.push({k,value,bull,candidates,included,total,identity,reliable,peak,delta,drop,flag,alert,
-    label:!reliable?'数据缺失':fast&&deep?'加速退潮':fast?'短时退潮':deep?'高位退潮':delta==null?'待比较':delta<0?'收缩':delta>0?'扩散':'持平'})
+  const alert=flag&&!result[i-1]?.flag&&min(p.k)-lastAlert>=10
+  if(alert)lastAlert=min(p.k)
+  p.delta=delta;p.flag=flag;p.alert=alert
+  p.label=!p.reliable?'数据缺失':fast&&deep?'加速退潮':fast?'短时退潮':deep?'高位退潮':delta==null?'待比较':delta<0?'收缩':delta>0?'扩散':'持平'
  }
  return result
 }
