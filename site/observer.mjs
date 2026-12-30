@@ -56,7 +56,7 @@ function forgetDetails(date){
  for(const k of [...minuteErrors])if(k.startsWith(date+' '))minuteErrors.delete(k)
 }
 root.innerHTML=`
-<div class="dhead"><div class="wordmark" title="A-Share-Observer"><img src="mark.svg?v=23" width="30" height="30" alt=""><b>侦察</b><span>A股爆破实验室</span></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，页面在前台每 60 秒尝试直取腾讯、同花顺及新浪数据；一次刷新超过 45 秒未返回会自动解除卡住并在下一轮重试。新浪资金时间为采集对应的行情分钟，非交易所时间戳。午休和收盘停止轮询，打开或恢复页面时，缺少当次休盘快照会补取一次。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。涨跌平和主力净流入使用同花顺上证指数、深证成指的当前分钟快照，同花顺快照缺失时显示“—”，不再回退新浪或腾讯。全市场成交额实时取腾讯上证指数与深证成指成交额合计（沪深两市），较昨同期对照上一交易日同一分钟，收盘后比较全天；增加为红色、减少为绿色、相同为灰色。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，统计范围可能和 App 首页不同。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
+<div class="dhead"><div class="wordmark" title="A-Share-Observer"><img src="mark.svg?v=23" width="30" height="30" alt=""><b>侦察</b><span>A股爆破实验室</span></div><span class="dmode" id="session"></span><span id="dstatus" role="status">正在读取快照…</span><button id="refresh">刷新</button><button id="dmonitor" aria-pressed="true">自动 · 60 秒</button><details><summary>设置与口径</summary><div><b>A 股盘中观察</b><p>北京时间周一至周五 09:30–11:30、13:00–15:00，页面在前台每 60 秒尝试直取腾讯、同花顺及新浪数据；一次刷新超过 45 秒未返回会自动解除卡住并在下一轮重试；检测到网页脚本有更新时自动刷新页面。新浪资金时间为采集对应的行情分钟，非交易所时间戳。午休和收盘停止轮询，打开或恢复页面时，缺少当次休盘快照会补取一次。休市日以行情日期为准。</p><p>指数、量比、换手、总市值、流通市值和个股成交额取自腾讯。市值与成交额单位为亿元。涨跌平和主力净流入使用同花顺上证指数、深证成指的当前分钟快照，同花顺快照缺失时显示“—”，不再回退新浪或腾讯。全市场成交额实时取腾讯上证指数与深证成指成交额合计（沪深两市），较昨同期对照上一交易日同一分钟，收盘后比较全天；增加为红色、减少为绿色、相同为灰色。主力净流入按同花顺沪深两市大单和超大单买入额减卖出额合计，剔除中单和小单，统计范围可能和 App 首页不同。个股、分组资金仍取新浪。趋势按 MA5 方向、MA10 方向及 MA5 与 MA10 的相对位置判断。过渡阶段的数字表示均线组合，1 为仅 MA5 转向，2 为 MA5 已越过 MA10，3 为两线同向但尚未交叉。5-10间距＝（MA5 ÷ MA10 − 1）× 100%，盘中按现价计算。10 日和 30 日涨幅按现价与对应交易日前收盘价比较，未做额外复权。个股缺报价时沿用上个阶段，个股明细会注明。计算仅供观察。</p><button id="dsound">声音关</button><p>同组同向冷却 10 分钟，仅实时提醒。时间轴按所选窗口的扩散率变化绝对值筛选，阈值默认 5 个百分点。榜单退潮状态另按下方口径判断。</p><p><b>强度</b><br>（跳级 × 3 ＋ 转多确认 × 2 ＋ 新增蓄势 × 1 − 负向迁移）÷ 分组样本 × 100</p>
 <p>跳级指空 → 多，转多确认指空转多 → 多，新增蓄势指空 → 空转多。负向迁移包括多 → 多转空、多 → 空、多转空 → 空、空转多 → 空。新计算不设上下限，历史快照保留当时记录。</p>
 <p><b>扩散率</b><br>（多 ＋ 空转多）÷ 分组样本 × 100%<br>多占比 ＝ 多 ÷ 分组样本 × 100%</p>
 <p>两列括号为较昨收变化，单位为百分点。点括号可按变化排序。共振优先比较同窗资金增量与多占比变化，缺少同期快照时使用累计净额与强度。</p><p>分组变更后重新计算高点，旧快照按总数量判断是否可比。</p>
@@ -597,9 +597,9 @@ async function boot(){
  }
 }
 // A restored mobile tab can keep an old JS bundle even after the data refreshes.
-let lastVersionCheck=0
+let lastVersionCheck=0,reloading=false
 async function checkVersion(){
- if(document.hidden||Date.now()-lastVersionCheck<60000)return
+ if(document.hidden||reloading||Date.now()-lastVersionCheck<60000)return
  lastVersionCheck=Date.now()
  try{
   const url=new URL('index.html',location.href)
@@ -608,16 +608,12 @@ async function checkVersion(){
   if(!res.ok)return
   const next=Number((await res.text()).match(/observer[.]mjs[?]v=(\d+)/)?.[1])
   const current=Number(new URL(import.meta.url).searchParams.get('v'))
-  if(!(next>current)||$('#pageUpdate'))return
-  const button=document.createElement('button')
-  button.id='pageUpdate'
-  button.textContent='更新页面'
-  button.onclick=()=>{
-   const target=new URL(location.href)
-   target.searchParams.set('v',next)
-   location.replace(target.href)
-  }
-  $('.dhead').append(button)
+  if(!(next>current))return
+  // A long-running trading tab must pick up refresh/watchdog fixes by itself.
+  reloading=true
+  const target=new URL(location.href)
+  target.searchParams.set('v',next)
+  location.replace(target.href)
  }catch{}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();return resumeLive()}})
@@ -625,5 +621,9 @@ if(typeof window!=='undefined'){
  window.addEventListener('pageshow',()=>{checkVersion();if(cache)resumeLive()})
  window.addEventListener('online',()=>{if(beijing().active)return resumeLive()})
 }
-setInterval(()=>{recoverStuckPoll();return poll()},5000)
-boot()
+setInterval(()=>{
+ recoverStuckPoll()
+ if(Date.now()-lastVersionCheck>=60000)checkVersion()
+ return poll()
+},5000)
+boot();checkVersion()
