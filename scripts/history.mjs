@@ -83,7 +83,7 @@ export async function fillBoards(state,detail){
 
 export async function fillHistory(groups,state,archive,detail){
  const missing=tradingMinutes(state.time).filter(t=>!archive.frames[t])
- if(!missing.length||(state.time!=='15:00'&&missing.length<12))return
+ if(!missing.length)return
  const queue=Object.keys(state.bars),tapes={},amounts={}
  const deadline=Date.now()+210000
  let failed=0
